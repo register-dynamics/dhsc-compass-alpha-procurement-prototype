@@ -70,14 +70,14 @@ jobs:
         uses: azure/postgresql@59401b7890419c83f372819a1c37f5aecf57ac92 # Tag v1.2.0
         with:
           server-name: ${{ vars.AZURE_DATABASE_HOST }}
-          connection-string: "host=${{ vars.AZURE_DATABASE_HOST }} port=5432 dbname=postgres user=sp-dhscacp-ghr-cmps-dev password=${{ env.PGTOKEN }} sslmode=require"
+          connection-string: "host=${{ vars.AZURE_DATABASE_HOST }} port=5432 dbname=postgres user=${{ vars.AZURE_DB_ADMIN_USER }} password=${{ env.PGTOKEN }} sslmode=require"
           plsql-file: "db_setup.sql"
         continue-on-error: true # NOTICEs psql emits - such as "NOTICE:  database "18-merge" does not exist, skipping" - are interpreted as errors by the action, so we need to skip errors - see https://github.com/Azure/postgresql/issues/33
       - name: Grant access to public schema
         uses: azure/postgresql@59401b7890419c83f372819a1c37f5aecf57ac92 # Tag v1.2.0
         with:
           server-name: ${{ vars.AZURE_DATABASE_HOST }}
-          connection-string: "host=${{ vars.AZURE_DATABASE_HOST }} port=5432 dbname=${{ env.APP_NAME }} user=sp-dhscacp-ghr-cmps-dev password=${{ env.PGTOKEN }} sslmode=require"
+          connection-string: "host=${{ vars.AZURE_DATABASE_HOST }} port=5432 dbname=${{ env.APP_NAME }} user=${{ vars.AZURE_DB_ADMIN_USER }} password=${{ env.PGTOKEN }} sslmode=require"
           plsql-file: "db_grant.sql"
       - name: Complete database setup
         shell: bash
