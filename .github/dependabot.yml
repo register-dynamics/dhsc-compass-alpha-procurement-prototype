@@ -35,3 +35,11 @@ updates:
     directory: '/src/beta-app'
     schedule:
       interval: 'weekly'
+
+# Ignore all dependencies in the alpha prototype as we don't need to actively maintain it now
+  - package-ecosystem: 'npm'
+    directory: '/src/alpha-prototype'
+    schedule:
+      interval: 'weekly'
+    ignore:
+      - dependency-name: '*'
