@@ -20,7 +20,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
       - name: Setup Carvel ytt
-        uses: carvel-dev/setup-action@a173dc9b83a0de22af92463294fb66b904d8b2a3 # tag v2
+        uses: carvel-dev/setup-action@efbf2625e8469080d87175c02690634d4b0ad476 # tag v2.2.0
         with:
           token: ${{ github.token }}
           only: ytt
