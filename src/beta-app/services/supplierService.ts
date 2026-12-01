@@ -23,8 +23,8 @@ export interface SupplierForDeviceType {
 // deviceTypeId is a GMDN code
 //
 // Trusts with available data are found via
-// device_type -> products -> (aggregation_name, manufacturer_id)
-//   -> app.product_evidence -> app.evidence.
+// device_type -> products -> aggregation_id -> app.product_evidence
+//   -> app.evidence.
 // The tables live in different schemas, so this is two queries merged here.
 export const getSuppliersForDeviceType = async (
   deviceTypeId: number,
@@ -38,7 +38,7 @@ export const getSuppliersForDeviceType = async (
       "m.manufacturerId",
       "m.manOrganisationName",
       "dt.deviceId",
-      "p.aggregationName",
+      "p.aggregationId",
     ])
     .where("dt.gmdnCode", "=", deviceTypeId)
     .execute();
@@ -46,7 +46,7 @@ export const getSuppliersForDeviceType = async (
   const suppliers = new Map<
     number,
     {
-      aggregationNames: Set<string>;
+      aggregationIds: Set<number>;
       deviceIds: Set<number>;
       manOrganisationName: string;
     }
@@ -56,43 +56,37 @@ export const getSuppliersForDeviceType = async (
     let supplier = suppliers.get(row.manufacturerId);
     if (!supplier) {
       supplier = {
-        aggregationNames: new Set(),
+        aggregationIds: new Set(),
         deviceIds: new Set(),
         manOrganisationName: row.manOrganisationName,
       };
       suppliers.set(row.manufacturerId, supplier);
     }
     supplier.deviceIds.add(row.deviceId);
-    if (row.aggregationName) {
-      supplier.aggregationNames.add(row.aggregationName);
+    // Null where the device has no products, from the left join
+    if (row.aggregationId !== null) {
+      supplier.aggregationIds.add(row.aggregationId);
     }
   }
 
-  const allAggregationNames = [
-    ...new Set(deviceRows.flatMap((row) => row.aggregationName ?? [])),
+  const allAggregationIds = [
+    ...new Set(deviceRows.flatMap((row) => row.aggregationId ?? [])),
   ];
 
-  // Keyed by manufacturer and aggregation name, as different suppliers can use
-  // the same aggregation name for unrelated products
-  const aggregationKey = (manufacturerId: number, aggregationName: string) =>
-    JSON.stringify([manufacturerId, aggregationName]);
-
-  const orgsByAggregation = new Map<string, Set<number>>();
-  if (allAggregationNames.length > 0) {
+  const orgsByAggregation = new Map<number, Set<number>>();
+  if (allAggregationIds.length > 0) {
     const evidenceRows = await db
       .withSchema("app")
       .selectFrom("product_evidence as pe")
       .innerJoin("evidence as e", "e.evidenceId", "pe.evidenceId")
-      .select(["pe.aggregationName", "pe.manufacturerId", "e.organisationId"])
-      .where("pe.aggregationName", "in", allAggregationNames)
-      .where("pe.manufacturerId", "in", [...suppliers.keys()])
+      .select(["pe.aggregationId", "e.organisationId"])
+      .where("pe.aggregationId", "in", allAggregationIds)
       .execute();
 
     for (const row of evidenceRows) {
-      const key = aggregationKey(row.manufacturerId, row.aggregationName);
-      const orgs = orgsByAggregation.get(key) ?? new Set();
+      const orgs = orgsByAggregation.get(row.aggregationId) ?? new Set();
       orgs.add(row.organisationId);
-      orgsByAggregation.set(key, orgs);
+      orgsByAggregation.set(row.aggregationId, orgs);
     }
   }
 
@@ -101,9 +95,9 @@ export const getSuppliersForDeviceType = async (
       // Union across aggregations so a trust with evidence on several of
       // this supplier's products is only counted once.
       const trusts = new Set<number>();
-      for (const name of supplier.aggregationNames) {
+      for (const aggregationId of supplier.aggregationIds) {
         orgsByAggregation
-          .get(aggregationKey(manufacturerId, name))
+          .get(aggregationId)
           ?.forEach((orgId) => trusts.add(orgId));
       }
       return {
@@ -117,6 +111,7 @@ export const getSuppliersForDeviceType = async (
 };
 
 export interface SupplierDeviceForDeviceType {
+  aggregationId: number;
   aggregationName: string;
   trustCount: number;
 }
@@ -127,21 +122,18 @@ export const getDevicesForSupplierAndDeviceType = async (
   deviceTypeId: number,
   supplierId: number,
 ): Promise<SupplierDeviceForDeviceType[]> => {
-  const aggregationRows = await db
+  const aggregations = await db
     .withSchema("external")
     .selectFrom("device_type as dt")
     .innerJoin("products as p", "p.deviceId", "dt.deviceId")
-    .select("p.aggregationName")
+    .innerJoin("aggregation as a", "a.aggregationId", "p.aggregationId")
+    .select(["a.aggregationId", "a.aggregationName"])
     .distinct()
     .where("dt.gmdnCode", "=", deviceTypeId)
-    .where("dt.manufacturerId", "=", supplierId)
-    .where("p.aggregationName", "is not", null)
+    .where("a.manufacturerId", "=", supplierId)
     .execute();
 
-  const aggregationNames = aggregationRows.flatMap(
-    (row) => row.aggregationName ?? [],
-  );
-  if (aggregationNames.length === 0) {
+  if (aggregations.length === 0) {
     return [];
   }
 
@@ -150,22 +142,30 @@ export const getDevicesForSupplierAndDeviceType = async (
     .selectFrom("product_evidence as pe")
     .innerJoin("evidence as e", "e.evidenceId", "pe.evidenceId")
     .select((eb) => [
-      "pe.aggregationName",
+      "pe.aggregationId",
       eb.fn.count<string>("e.organisationId").distinct().as("trustCount"),
     ])
-    .where("pe.aggregationName", "in", aggregationNames)
-    .where("pe.manufacturerId", "=", supplierId)
-    .groupBy("pe.aggregationName")
+    .where(
+      "pe.aggregationId",
+      "in",
+      aggregations.map((a) => a.aggregationId),
+    )
+    .groupBy("pe.aggregationId")
     .execute();
 
   const trustCounts = new Map(
-    trustCountRows.map((row) => [row.aggregationName, Number(row.trustCount)]),
+    trustCountRows.map((row) => [row.aggregationId, Number(row.trustCount)]),
   );
 
-  return aggregationNames
-    .map((aggregationName) => ({
+  return aggregations
+    .map(({ aggregationId, aggregationName }) => ({
+      aggregationId,
       aggregationName,
-      trustCount: trustCounts.get(aggregationName) ?? 0,
+      trustCount: trustCounts.get(aggregationId) ?? 0,
     }))
-    .sort((a, b) => a.aggregationName.localeCompare(b.aggregationName));
+    .sort(
+      (a, b) =>
+        a.aggregationName.localeCompare(b.aggregationName) ||
+        a.aggregationId - b.aggregationId,
+    );
 };

@@ -8,7 +8,7 @@
   params:
     cards        TrustCards, each with an href to the trust's page or null
     emptyText    What to say when there are no cards
-    markUseful   Optional { aggregationName, supplierId }. Evidence can only
+    markUseful   Optional { aggregationId }. Evidence can only
                  be marked as useful for an aggregation, so cards are only
                  markable on a product's page, and only if they have an
                  evidenceId.
@@ -49,7 +49,7 @@
         }) %}
         {# Trusts with a contract but no evidence have nothing to mark as useful #}
         {% if params.markUseful and trustCard.evidenceId %}
-            {{ mark_useful_button(trustCard.usefulCount, params.markUseful.aggregationName, params.markUseful.supplierId, trustCard.evidenceId, trustCard.markedUseful) }}
+            {{ mark_useful_button(trustCard.usefulCount, params.markUseful.aggregationId, trustCard.evidenceId, trustCard.markedUseful) }}
         {% endif %}
         {{ summaryList({
             classes: "nhsuk-u-margin-bottom-0",

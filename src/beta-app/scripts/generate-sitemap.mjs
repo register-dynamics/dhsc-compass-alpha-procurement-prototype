@@ -13,7 +13,7 @@ const paramValues = {
   categoryId: "10027",
   deviceTypeId: "14035",
   supplierId: "65283",
-  aggregationName: "Thermometer tympanic device",
+  aggregationId: "6",
   // University Hospitals Birmingham, which has evidence for the product
   trustId: "6",
 };

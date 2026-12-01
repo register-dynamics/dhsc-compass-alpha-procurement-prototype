@@ -111,7 +111,7 @@ describe("Device type controller", () => {
       const response = await get(`${searchSupplierPath}?q=heart`);
 
       expect(response.text).toContain(
-        'href="/device-type/35198/supplier/13455/product/Heart%20Rate%20Monitor?q=heart"',
+        'href="/device-type/35198/supplier/13455/product/13?q=heart"',
       );
     });
 
@@ -166,9 +166,7 @@ describe("Device type controller", () => {
     });
 
     it("GET a product shows trust data for it and the supplier's related devices", async () => {
-      const response = await get(
-        `${deviceTypePath}/supplier/13455/product/Heart%20Rate%20Monitor`,
-      );
+      const response = await get(`${deviceTypePath}/supplier/13455/product/13`);
 
       expect(cardHeadings(response.text)).toEqual([
         "3 trusts have experience with Heart Rate Monitor",
@@ -177,7 +175,7 @@ describe("Device type controller", () => {
     });
 
     it("GET a product links to its related trusts within the same path", async () => {
-      const productPath = `${deviceTypePath}/supplier/13455/product/Heart%20Rate%20Monitor`;
+      const productPath = `${deviceTypePath}/supplier/13455/product/13`;
       const response = await get(productPath);
 
       expect(response.text).toContain(`href="${productPath}/related-trusts"`);
@@ -185,8 +183,8 @@ describe("Device type controller", () => {
   });
 
   describe("related trusts pages", () => {
-    const productPath = `${deviceTypePath}/supplier/13455/product/Heart%20Rate%20Monitor`;
-    const searchProductPath = `/device-type/${deviceTypeId}/supplier/13455/product/Heart%20Rate%20Monitor`;
+    const productPath = `${deviceTypePath}/supplier/13455/product/13`;
+    const searchProductPath = `/device-type/${deviceTypeId}/supplier/13455/product/13`;
 
     const contractNames = (html: string) =>
       [
@@ -262,7 +260,7 @@ describe("Device type controller", () => {
 
     it("GET related trusts for a product with none says so", async () => {
       const response = await get(
-        "/device-type/63492/supplier/45273/product/Eye%20Shield/related-trusts",
+        "/device-type/63492/supplier/45273/product/5/related-trusts",
       );
 
       expect(response.status).toBe(200);
@@ -274,15 +272,15 @@ describe("Device type controller", () => {
     it.each([
       [
         "the wrong supplier",
-        "/device-type/35198/supplier/45123/product/Heart%20Rate%20Monitor/related-trusts",
+        "/device-type/35198/supplier/45123/product/13/related-trusts",
       ],
       [
         "an unknown product",
-        "/device-type/35198/supplier/13455/product/Nothing/related-trusts",
+        "/device-type/35198/supplier/13455/product/999999/related-trusts",
       ],
       [
         "a category it isn't in",
-        "/category/10027/device-type/35198/supplier/13455/product/Heart%20Rate%20Monitor/related-trusts",
+        "/category/10027/device-type/35198/supplier/13455/product/13/related-trusts",
       ],
     ])("GET related trusts with %s returns 404", async (_, path) => {
       expect((await get(path)).status).toBe(404);
@@ -459,7 +457,7 @@ describe("Device type controller", () => {
 
   describe("product pages", () => {
     const supplierPathFor = `${deviceTypePath}/supplier/13455`;
-    const productPath = `${supplierPathFor}/product/Heart%20Rate%20Monitor`;
+    const productPath = `${supplierPathFor}/product/13`;
 
     it("GET a product through a category shows the full path", async () => {
       const response = await get(productPath);
@@ -475,9 +473,7 @@ describe("Device type controller", () => {
     it("GET a supplier page links to products within its own path", async () => {
       const response = await get(supplierPathFor);
 
-      expect(response.text).toContain(
-        `href="${supplierPathFor}/product/Heart%20Rate%20Monitor"`,
-      );
+      expect(response.text).toContain(`href="${supplierPathFor}/product/13"`);
     });
 
     it("GET a product's trusts through a category keeps the path", async () => {
@@ -486,35 +482,29 @@ describe("Device type controller", () => {
       expect(response.status).toBe(200);
       expect(response.text).toContain(`href="${supplierPathFor}"`);
       expect(response.text).toContain(`href="${productPath}"`);
-      expect(response.text).toContain('data-supplier-id="13455"');
+      expect(response.text).toContain('data-aggregation-id="13"');
     });
 
     it.each([
-      [
-        "a product the supplier doesn't make",
-        `${supplierPathFor}/product/GlucoSense`,
-      ],
-      ["an unknown product", `${supplierPathFor}/product/Nothing`],
-      [
-        "the wrong supplier",
-        `${deviceTypePath}/supplier/65283/product/Heart%20Rate%20Monitor`,
-      ],
+      ["a product the supplier doesn't make", `${supplierPathFor}/product/2`],
+      ["an unknown product", `${supplierPathFor}/product/999999`],
+      ["the wrong supplier", `${deviceTypePath}/supplier/65283/product/13`],
       [
         "the wrong device type",
-        "/category/9990/device-type/63088/supplier/13455/product/Heart%20Rate%20Monitor",
+        "/category/9990/device-type/63088/supplier/13455/product/13",
       ],
       [
         "a category it isn't in",
-        "/category/10027/device-type/35198/supplier/13455/product/Heart%20Rate%20Monitor",
+        "/category/10027/device-type/35198/supplier/13455/product/13",
       ],
     ])("GET a product with %s returns 404", async (_, path) => {
       expect((await get(path)).status).toBe(404);
       expect((await get(`${path}/trusts`)).status).toBe(404);
     });
 
-    it("GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationName from search links back to those results", async () => {
+    it("GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId from search links back to those results", async () => {
       const response = await get(
-        "/device-type/63088/supplier/45123/product/Blood%20Pressure%20Kit?q=blood%20kit&page=2&evil=1",
+        "/device-type/63088/supplier/45123/product/8?q=blood%20kit&page=2&evil=1",
       );
 
       expect(response.status).toBe(200);
@@ -523,15 +513,13 @@ describe("Device type controller", () => {
         "/search-results?q=blood%20kit&amp;page=2",
       );
       expect(response.text).toContain(
-        "/device-type/63088/supplier/45123/product/Blood%20Pressure%20Kit/trusts?q=blood%20kit&amp;page=2",
+        "/device-type/63088/supplier/45123/product/8/trusts?q=blood%20kit&amp;page=2",
       );
       expect(response.text).not.toContain("evil");
     });
 
-    it("GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationName without a search falls back to search", async () => {
-      const response = await get(
-        "/device-type/63088/supplier/45123/product/Blood%20Pressure%20Kit",
-      );
+    it("GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId without a search falls back to search", async () => {
+      const response = await get("/device-type/63088/supplier/45123/product/8");
 
       expect(response.status).toBe(200);
       expect(response.text).toContain('href="/search"');
@@ -550,7 +538,7 @@ describe("Device type controller", () => {
 
     it("GET a product from search links to its device type and supplier", async () => {
       const response = await get(
-        "/device-type/63088/supplier/45123/product/Blood%20Pressure%20Kit?q=kit",
+        "/device-type/63088/supplier/45123/product/8?q=kit",
       );
       const hrefs = /nhsuk-summary-list[\s\S]*?<\/dl>/
         .exec(response.text)?.[0]
@@ -569,9 +557,7 @@ describe("Device type controller", () => {
     });
 
     it("GET a product only in the Anatomical Specialty tree still links to its device type", async () => {
-      const response = await get(
-        "/device-type/33665/supplier/91326/product/Praxis%20Total%20Knee",
-      );
+      const response = await get("/device-type/33665/supplier/91326/product/3");
 
       expect(response.text).toMatch(
         /href="\/category\/\d+\/device-type\/33665"/,
@@ -587,17 +573,11 @@ describe("Device type controller", () => {
     });
 
     it.each([
-      [
-        "the wrong supplier",
-        "/device-type/63088/supplier/13455/product/Blood%20Pressure%20Kit",
-      ],
-      [
-        "the wrong device type",
-        "/device-type/35198/supplier/45123/product/Blood%20Pressure%20Kit",
-      ],
+      ["the wrong supplier", "/device-type/63088/supplier/13455/product/8"],
+      ["the wrong device type", "/device-type/35198/supplier/45123/product/8"],
       [
         "a device type the aggregation isn't under",
-        "/device-type/63088/supplier/30512/product/Lepton%20Series",
+        "/device-type/63088/supplier/30512/product/16",
       ],
     ])("GET a product from search with %s returns 404", async (_, path) => {
       expect((await get(path)).status).toBe(404);
@@ -606,18 +586,14 @@ describe("Device type controller", () => {
     });
 
     it("no longer serves the old search product URL", async () => {
-      const response = await get(
-        "/supplier/45123/product/Blood%20Pressure%20Kit",
-      );
+      const response = await get("/supplier/45123/product/8");
 
       expect(response.status).toBe(404);
     });
 
     it("GET a product from search leads back through its supplier page", async () => {
       const supplierPath = "/device-type/63088/supplier/45123";
-      const response = await get(
-        `${supplierPath}/product/Blood%20Pressure%20Kit?q=kit`,
-      );
+      const response = await get(`${supplierPath}/product/8?q=kit`);
 
       expect(response.text).toContain(`href="${supplierPath}?q=kit"`);
     });
@@ -630,7 +606,7 @@ describe("Device type controller", () => {
       "GET a product spanning several device types from search shows device type %s",
       async (gmdnCode, gmdnTerm) => {
         const response = await get(
-          `/device-type/${gmdnCode}/supplier/30512/product/Lepton%20Series?q=lepton`,
+          `/device-type/${gmdnCode}/supplier/30512/product/16?q=lepton`,
         );
         const summary = /nhsuk-summary-list[\s\S]*?<\/dl>/.exec(
           response.text,

@@ -125,7 +125,7 @@ export const getDeviceTypeCountsForCategories = async (
       "ct.categoryCode",
       "subtree.categoryCode",
     )
-    .innerJoin("gmdn as g", "g.gmdnCode", "ct.termCode")
+    .innerJoin("gmdn_term as g", "g.gmdnCode", "ct.termCode")
     .select((eb) => [
       "subtree.rootId",
       eb.fn.count<string>("g.gmdnCode").distinct().as("deviceTypeCount"),
@@ -146,7 +146,7 @@ export const getGmdnTermsBeneathCategory = async (categoryId: number) => {
       "ct.categoryCode",
       "subtree.categoryCode",
     )
-    .innerJoin("gmdn as g", "g.gmdnCode", "ct.termCode")
+    .innerJoin("gmdn_term as g", "g.gmdnCode", "ct.termCode")
     .leftJoin("device_type as dt", "dt.gmdnCode", "g.gmdnCode")
     .select((eb) => [
       "g.gmdnCode",
@@ -184,7 +184,7 @@ export const getDeviceTypeById = async (deviceTypeId: number) => {
 export const getGmdnTermWithCode = async (gmdnCode: number) => {
   return await db
     .withSchema("external")
-    .selectFrom("gmdn")
+    .selectFrom("gmdn_term")
     .where("gmdnCode", "=", gmdnCode)
     .selectAll()
     .executeTakeFirst();

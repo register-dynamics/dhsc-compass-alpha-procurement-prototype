@@ -77,7 +77,7 @@
                     {% set rows = (rows.push({ key: { text: "Shared documents" }, value: { html: documentsHtml }, classes: "nhsuk-summary-list__row--no-border" }), rows) %}
                 {% endif %}
                 {% set foundUsefulHtml %}
-                    {{ mark_useful_button(person.usefulCount, aggregationName, supplierId, person.evidenceId, person.markedUseful) }}
+                    {{ mark_useful_button(person.usefulCount, aggregationId, person.evidenceId, person.markedUseful) }}
                 {% endset %}
                 {% set rows = (rows.push({ key: { text: "People who found this useful" }, value: { html: foundUsefulHtml }, classes: "nhsuk-summary-list__row--no-border" }), rows) %}
 

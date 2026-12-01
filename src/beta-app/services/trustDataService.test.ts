@@ -58,7 +58,7 @@ describe("Trust data service", () => {
   describe("getProductTrustData", () => {
     it("counts the supplier's contracts for related terms only on the related card", async () => {
       const { exact, related } = await getProductTrustData({
-        aggregationName: "InsuFlow Pro",
+        aggregationId: 10, // InsuFlow Pro
         gmdnCode: 35839,
         manufacturerId: 95632,
       });
@@ -71,7 +71,7 @@ describe("Trust data service", () => {
 
     it("counts a single-term contract as exact when it's the supplier's only aggregation for the term", async () => {
       const { exact, related } = await getProductTrustData({
-        aggregationName: "Aorta BP Monitor",
+        aggregationId: 15, // Aorta BP Monitor
         gmdnCode: 63088,
         manufacturerId: 13455,
       });
@@ -83,7 +83,7 @@ describe("Trust data service", () => {
 
     it("counts a single-term contract as exact when the supplier has other aggregations for the term", async () => {
       const { exact, related } = await getProductTrustData({
-        aggregationName: "Heart Rate Monitor",
+        aggregationId: 13, // Heart Rate Monitor
         gmdnCode: 35198,
         manufacturerId: 13455,
       });
@@ -104,7 +104,7 @@ describe("Trust data service", () => {
 
     it("only counts contracts for the product's own device type when its aggregation spans several", async () => {
       const lepton = {
-        aggregationName: "Lepton Series",
+        aggregationId: 16, // Lepton Series
         manufacturerId: 30512,
       };
 
@@ -130,7 +130,7 @@ describe("Trust data service", () => {
   describe("getProductRelatedContracts", () => {
     it("lists the contracts counted on the related card", async () => {
       const aggregation = {
-        aggregationName: "Heart Rate Monitor",
+        aggregationId: 13, // Heart Rate Monitor
         gmdnCode: 35198,
         manufacturerId: 13455,
       };
