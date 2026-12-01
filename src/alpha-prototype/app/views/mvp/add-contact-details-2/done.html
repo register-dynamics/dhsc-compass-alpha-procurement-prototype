@@ -1,0 +1,32 @@
+{#
+  Add contact details, option 2: end of the flow. Based on
+  sketchpad/experience-done.html, without the "What you added" list.
+#}
+
+{% extends "mvp/branded-device/_layout.html" %}
+
+{% from "panel/macro.njk" import panel %}
+
+{% set pageName = "Thank you" %}
+{% set mainClasses = "nhsuk-main-wrapper--s" %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    {{ panel({
+      titleText: "Thank you",
+      headingLevel: 1,
+      text: "Your details now appear on InsuFlow Pro"
+    }) }}
+
+    <h2 class="nhsuk-heading-m">What happens next</h2>
+    <p>Other NHS trusts can now see your details on InsuFlow Pro and contact you about it.</p>
+
+    <p><a href="/mvp/add-contact-details-2/trust-experience">Go to your contact details</a></p>
+
+  </div>
+</div>
+
+{% endblock %}

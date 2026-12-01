@@ -1,0 +1,90 @@
+{#
+  Add contact details 1.1: Manchester's experience of this device, from its
+  card on trusts-with-experience.html. Based on
+  mvp/branded-device/trust-experience.html, left as it is.
+
+  Manchester's only record is the user, added through this flow, so the
+  page has just the People section with 1 card: their details
+  (contact, from routes.js). Only rows with
+  something in them are shown, so there is no outcome or AdviseInc row, no
+  contracts section, and no phone row if it was left blank. Email is plain
+  text, as on the original.
+
+  Static mockup: links go to "#" except the breadcrumbs back to the device
+  and the trusts list, and Remove on the card (remove.html).
+#}
+
+{% extends "mvp/branded-device/_layout.html" %}
+
+{% from "summary-list/macro.njk" import summaryList %}
+{% from "card/macro.njk" import card %}
+
+{% set brand = "InsuFlow Pro" %}
+{% set supplier = "ArcTech Ltd" %}
+{% set deviceType = "Ambulatory insulin infusion pump reservoir" %}
+{% set trust = "Manchester University NHS Foundation Trust" %}
+{% set pageName = trust + " – experience with " + brand + " by " + supplier %}
+{% set mainClasses = "nhsuk-main-wrapper--s" %}
+
+{% set trail = [
+    { href: "#", text: "Search and browse" },
+    { href: "#", text: "Device function" },
+    { href: "#", text: deviceType },
+    { href: "/mvp/add-contact-details-2/branded-device", text: brand },
+    { href: "/mvp/add-contact-details-2/trusts-with-experience", text: "Trusts sharing experience with this device" }
+  ] %}
+
+{% set rows = [
+  { key: { text: "Role" }, value: { text: contact.jobTitle } },
+  { key: { text: "Email" }, value: { text: contact.email } }
+] %}
+{% if contact.phone %}
+  {% set rows = (rows.push({ key: { text: "Phone" }, value: { text: contact.phone } }), rows) %}
+{% endif %}
+
+{% block beforeContent %}
+
+{{ breadcrumb({ items: trail }) }}
+
+{% endblock %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <h1 class="nhsuk-heading-l nhsuk-u-margin-bottom-4">
+      <span class="nhsuk-caption-l">{{ brand }}</span>
+      {{ trust }}
+    </h1>
+
+    <p><a href="#">View {{ trust }} overview</a></p>
+
+    <h2 class="nhsuk-heading-m nhsuk-u-margin-top-5">People you can contact</h2>
+    {% call card({
+      heading: contact.name,
+      headingLevel: 3,
+      headingClasses: "nhsuk-heading-s",
+      actions: {
+        items: [
+          { text: "Remove", href: "/mvp/add-contact-details-2/remove" }
+        ]
+      }
+    }) %}
+      {{ summaryList({ classes: "nhsuk-u-margin-bottom-0", rows: rows }) }}
+    {% endcall %}
+
+  </div>
+</div>
+
+<div class="nhsuk-grid-row nhsuk-u-margin-top-5">
+    <p class="nhsuk-u-margin-bottom-2">You can contact our team if you:</p>
+    <ul>
+      <li>have a question or need help using the site</li>
+      <li>disagree with information you find on these pages</li>
+      <li>would like us to update something or make a change</li>
+    </ul>
+    <p>Email <a href="#">CompassHelp@dhsc.gov.uk</a></p>
+</div>
+
+{% endblock %}
