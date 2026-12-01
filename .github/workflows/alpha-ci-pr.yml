@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'src/alpha-prototype/**'
+      - '.github/workflows/alpha-ci-pr.yml'
 
 jobs:
   tests:
