@@ -1,7 +1,12 @@
 import { promises as fs } from "fs";
 import { readFileSync } from "fs";
 import { CamelCasePlugin, Kysely, PostgresDialect } from "kysely";
-import { FileMigrationProvider, Migration, MigrationProvider, Migrator } from "kysely/migration";
+import {
+  FileMigrationProvider,
+  Migration,
+  MigrationProvider,
+  Migrator,
+} from "kysely/migration";
 import * as path from "path";
 import { Pool } from "pg";
 import { fileURLToPath } from "url";
@@ -55,21 +60,24 @@ export const db = new Kysely<Database>({
 });
 
 class MergedMigrationProvider implements MigrationProvider {
-  readonly #providers: MigrationProvider[]
+  readonly #providers: MigrationProvider[];
 
   constructor(providers: MigrationProvider[]) {
-    this.#providers = providers
+    this.#providers = providers;
   }
   async getMigrations(): Promise<Record<string, Migration>> {
-    const combined : Record<string, Migration> = {};
+    const combined: Record<string, Migration> = {};
     let idx = 0;
     for (const mp of this.#providers) {
       const migrations = await mp.getMigrations();
-      for(const key in migrations) {
+      for (const key in migrations) {
         // Rewrite key so migrations with the same date prefix are sub-sorted in order of
         // their position in the providers array, to ensure they are performed in the corresponding
         // order. Let's hope we don't get a hundred migration paths as I use a two-digit number.
-        const mappedKey = key.replace(/^([0-9]{8})/,"$1-" + idx.toString().padStart(2, '0'));
+        const mappedKey = key.replace(
+          /^([0-9]{8})/,
+          "$1-" + idx.toString().padStart(2, "0"),
+        );
         combined[mappedKey] = migrations[key];
       }
       idx += 1;
@@ -82,7 +90,7 @@ export async function applyAllMigrations() {
   await pgPool.query("CREATE SCHEMA IF NOT EXISTS external");
   await pgPool.query("CREATE SCHEMA IF NOT EXISTS app");
 
-  await applyMigrations(["external-schema","app-schema"]);
+  await applyMigrations(["external-schema", "app-schema"]);
 
   console.log(`✅ database schema is up to date`);
 }
@@ -90,11 +98,14 @@ export async function applyAllMigrations() {
 async function applyMigrations(migrationPaths: string[]) {
   console.log("Checking for migrations:");
 
-  const providers = migrationPaths.map((mp) => new FileMigrationProvider({
-    fs,
-    migrationFolder: path.join(__dirname, mp),
-    path,
-  }));
+  const providers = migrationPaths.map(
+    (mp) =>
+      new FileMigrationProvider({
+        fs,
+        migrationFolder: path.join(__dirname, mp),
+        path,
+      }),
+  );
   const provider = new MergedMigrationProvider(providers);
 
   const migrator = new Migrator({

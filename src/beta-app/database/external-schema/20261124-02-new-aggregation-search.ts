@@ -1,7 +1,5 @@
 import { Kysely, sql } from "kysely";
 
-import { up as createAggregationOnlyView } from "./20261103-aggregation-search-view.js";
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function down(db: Kysely<any>): Promise<void> {
   await dropView(db);
@@ -22,7 +20,11 @@ export async function up(db: Kysely<any>): Promise<void> {
     .as(
       db
         .selectFrom("external.products as p")
-        .leftJoin("external.aggregation as a", "p.aggregation_id", "a.aggregation_id")
+        .leftJoin(
+          "external.aggregation as a",
+          "p.aggregation_id",
+          "a.aggregation_id",
+        )
         .leftJoin("external.device_type as t", "p.device_id", "t.device_id")
         .leftJoin(
           "external.manufacturers as m",
