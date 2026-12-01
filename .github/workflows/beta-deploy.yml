@@ -39,11 +39,18 @@ jobs:
         run: |
           set -euo pipefail
           IMAGE_PATH=compass:${{ github.sha }}
+          if echo "${{ github.ref_name }}" | grep '/merge$'
+          then
+            IS_DEV=yes
+          else
+            IS_DEV=no
+          fi
           APP_NAME="`echo ${{ github.ref_name }} | sed s_/_-_`"
           echo "IMAGE_PATH=${IMAGE_PATH}" >> "$GITHUB_ENV"
           echo "FULL_IMAGE=${{ vars.AZURE_CONTAINER_REGISTRY}}.azurecr.io/${IMAGE_PATH}" >> "$GITHUB_ENV"
           echo "REVISION_SUFFIX=${{ github.run_number }}-${{ github.run_attempt }}" >> "$GITHUB_ENV"
           echo "APP_NAME=$APP_NAME" >> "$GITHUB_ENV"
+          echo "IS_DEV=$IS_DEV" >> "$GITHUB_ENV"
           echo "LOCATION=${{ vars.AZURE_LOCATION }}" >> "$GITHUB_ENV"
           echo "MANAGED_IDENTITY_RESOURCE_ID=${{ vars.AZURE_MANAGED_IDENTITY_RESOURCE_ID }}" >> "$GITHUB_ENV"
           echo "MANAGED_ENVIRONMENT_ID=${{ vars.AZURE_MANAGED_ENVIRONMENT_ID }}" >> "$GITHUB_ENV"
@@ -92,9 +99,16 @@ jobs:
           export DATABASE_USER=$APP_NAME
           export DATABASE_PASSWORD
           (cd src/beta-app; npm ci --ignore-scripts; npm run db:migrate)
-          # Load fake data
-          psql -U $DATABASE_USER -h $DATABASE_HOST -d $DATABASE_NAME < src/beta-app/database/fake-data/external.sql
-          psql -U $DATABASE_USER -h $DATABASE_HOST -d $DATABASE_NAME < src/beta-app/database/fake-data/app.sql
+          echo "IS_DEV = '${IS_DEV}'"
+          if [ ${IS_DEV} = yes ]
+          then
+            echo "Resetting database with fake test data"
+            # Load fake data
+            psql -U $DATABASE_USER -h $DATABASE_HOST -d $DATABASE_NAME < src/beta-app/database/fake-data/external.sql
+            psql -U $DATABASE_USER -h $DATABASE_HOST -d $DATABASE_NAME < src/beta-app/database/fake-data/app.sql
+          else
+            echo "Leaving database state untouched"
+          fi
       - name: Instantiate container YAML
         shell: bash
         run: |
