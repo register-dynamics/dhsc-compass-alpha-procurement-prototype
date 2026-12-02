@@ -34,7 +34,7 @@ test("user can search and access product details", async ({ page }) => {
   await page.getByRole("link", { exact: true, name: "GlucoSense" }).click();
 
   await expect(page).toHaveURL(
-    /\/device-type\/63088\/supplier\/55623\/product\/GlucoSense\?q=glucose$/,
+    /\/device-type\/63088\/supplier\/55623\/product\/2\?q=glucose$/,
   );
 
   const heading = page.getByRole("heading", { level: 1 });
@@ -52,11 +52,11 @@ test("user can search and access product details", async ({ page }) => {
   const viewTrustsLinks = page.getByRole("link", { name: "View trusts" });
   await expect(viewTrustsLinks.first()).toHaveAttribute(
     "href",
-    "/device-type/63088/supplier/55623/product/GlucoSense/trusts?q=glucose",
+    "/device-type/63088/supplier/55623/product/2/trusts?q=glucose",
   );
   await expect(viewTrustsLinks.last()).toHaveAttribute(
     "href",
-    "/device-type/63088/supplier/55623/product/GlucoSense/related-trusts?q=glucose",
+    "/device-type/63088/supplier/55623/product/2/related-trusts?q=glucose",
   );
 
   // TODO: Check more content here once it's not hardcoded
@@ -94,8 +94,8 @@ test.describe.skip("evidence submission journeys", () => {
   test.describe.configure({ mode: "serial" });
 
   const productId = "73516943";
-  const aggregationName = "UNIT Artifical Hip";
-  const manufacturerId = 46285;
+  // UNIT Artifical Hip
+  const aggregationId = 4;
 
   const deleteEvidenceForTestOrganisation = async () => {
     const user = await db
@@ -121,8 +121,7 @@ test.describe.skip("evidence submission journeys", () => {
       .selectFrom("product_evidence as pe")
       .innerJoin("evidence as e", "e.evidenceId", "pe.evidenceId")
       .select("pe.evidenceId")
-      .where("pe.aggregationName", "=", aggregationName)
-      .where("pe.manufacturerId", "=", manufacturerId)
+      .where("pe.aggregationId", "=", aggregationId)
       .where("e.organisationId", "=", organisation.organisationId)
       .execute();
 

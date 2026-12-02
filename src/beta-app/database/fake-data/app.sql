@@ -117,36 +117,36 @@ INSERT INTO "app"."evidence_contacts" ("evidence_id","contact_id","discuss_imple
  (4321,10,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE);
 
 
-INSERT INTO "app"."product_evidence" ("aggregation_name","manufacturer_id","evidence_id") VALUES
- ('Heart Pro',13455,4567),
- ('Pacemaker',13455,4567),
- ('Heart Rate Monitor',13455,4567),
- ('Heart Pro',13455,8912),
- ('Pacemaker',13455,8912),
- ('Heart Rate Monitor',13455,8912),
- ('Opthalmic',78546,13456),
- ('Opthalmic',78546,7891),
- ('Insulin Kit',33625,9123),
- ('InsuFlow Pro',95632,9123),
- ('BetaPlex 4000',44622,4567),
- ('HydroHeal Plus',73156,9123),
- ('GlucoSense',55623,9123),
- ('HydroHeal Plus',73156,8912),
- ('GlucoSense',55623,8912),
- ('Blood Pressure Kit',45123,4567),
- ('Thermometer tympanic device',65283,13456),
- ('Eye Shield',45273,9123),
- ('Praxis Total Knee',91326,1234),
- ('Praxis Total Knee',91326,7891),
- ('Praxis Total Knee',91326,13456),
- ('UNIT Artifical Hip',46285,1234),
- ('UNIT Artifical Hip',46285,8912),
- ('Heart Pro',13455,1234),
- ('Heart Pro',13455,7891),
- ('Heart Pro',13455,9123),
- ('Heart Pro',13455,13456),
- ('Heart Pro',13455,4321),
- ('Aorta BP Monitor',13455,9123);
+INSERT INTO "app"."product_evidence" ("aggregation_id","evidence_id") VALUES
+ (7,4567), -- Heart Pro
+ (9,4567), -- Pacemaker
+ (13,4567), -- Heart Rate Monitor
+ (7,8912), -- Heart Pro
+ (9,8912), -- Pacemaker
+ (13,8912), -- Heart Rate Monitor
+ (11,13456), -- Opthalmic
+ (11,7891), -- Opthalmic
+ (14,9123), -- Insulin Kit
+ (10,9123), -- InsuFlow Pro
+ (12,4567), -- BetaPlex 4000
+ (1,9123), -- HydroHeal Plus
+ (2,9123), -- GlucoSense
+ (1,8912), -- HydroHeal Plus
+ (2,8912), -- GlucoSense
+ (8,4567), -- Blood Pressure Kit
+ (6,13456), -- Thermometer tympanic device
+ (5,9123), -- Eye Shield
+ (3,1234), -- Praxis Total Knee
+ (3,7891), -- Praxis Total Knee
+ (3,13456), -- Praxis Total Knee
+ (4,1234), -- UNIT Artifical Hip
+ (4,8912), -- UNIT Artifical Hip
+ (7,1234), -- Heart Pro
+ (7,7891), -- Heart Pro
+ (7,9123), -- Heart Pro
+ (7,13456), -- Heart Pro
+ (7,4321), -- Heart Pro
+ (15,9123); -- Aorta BP Monitor
  
 
 -- Seed user for beta app login

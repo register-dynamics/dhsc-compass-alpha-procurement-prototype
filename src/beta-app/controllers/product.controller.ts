@@ -14,8 +14,8 @@ import {
   getContractWithRef,
 } from "../services/atamisService.js";
 import {
-  getAggregationForProductId,
-  getAggregationWithName,
+  getAggregationIdForProductId,
+  getAggregationWithId,
   getEvidenceCardsForProduct,
   getProductWithId,
   getTrustExperienceForAggregation,
@@ -30,14 +30,17 @@ import {
   getSupplierInSearch,
 } from "./deviceType.controller.js";
 
-// An aggregation is identified by its name and supplier, as different
-// suppliers can use the same aggregation name for unrelated products. It can
-// span several device types (GMDN terms), so a product page is for its
-// products of the device type in the URL.
+// An aggregation can span several device types (GMDN terms), so a product
+// page is for its products of the device type in the URL.
 interface ProductKey {
-  aggregationName: string;
+  aggregationId: number;
   gmdnCode: number;
   supplierId: number;
+}
+
+// A product key that's been found, with the aggregation's name to show
+interface ProductPageKey extends ProductKey {
+  aggregationName: string;
 }
 
 // What differs between reaching a product by search and by browsing
@@ -66,27 +69,27 @@ type SupplierPage =
 // Returns undefined if the URL doesn't name an aggregation, device type and
 // supplier
 const getProductKeyFromParams = (req: Request): ProductKey | undefined => {
-  const aggregationName = req.params.aggregationName as string | undefined;
+  const aggregationId = Number(req.params.aggregationId);
   const gmdnCode = Number(req.params.deviceTypeId);
   const supplierId = Number(req.params.supplierId);
 
   if (
-    !aggregationName ||
+    !Number.isInteger(aggregationId) ||
     !Number.isInteger(gmdnCode) ||
     !Number.isInteger(supplierId)
   ) {
     return undefined;
   }
 
-  return { aggregationName, gmdnCode, supplierId };
+  return { aggregationId, gmdnCode, supplierId };
 };
 
 const toProductScope = ({
-  aggregationName,
+  aggregationId,
   gmdnCode,
   supplierId,
 }: ProductKey): ProductScope => ({
-  aggregationName,
+  aggregationId,
   gmdnCode,
   manufacturerId: supplierId,
 });
@@ -96,12 +99,12 @@ const toProductScope = ({
 // the supplier's devices of that type.
 const getProductRoute = (
   supplierPage: SupplierPage,
-  { aggregationName }: ProductKey,
+  { aggregationId }: ProductKey,
   supplierHref: string | undefined,
 ): ProductRoute | undefined => {
   if (
     !supplierPage?.devices.some(
-      (device) => device.aggregationName === aggregationName,
+      (device) => device.aggregationId === aggregationId,
     )
   ) {
     return undefined;
@@ -109,7 +112,7 @@ const getProductRoute = (
 
   const { breadcrumbs, searchQueryString, supplier, supplierPath } =
     supplierPage;
-  const productPath = `${supplierPath}/product/${encodeURIComponent(aggregationName)}`;
+  const productPath = `${supplierPath}/product/${String(aggregationId)}`;
   const relatedTrustsPath = `${productPath}/related-trusts`;
 
   return {
@@ -166,23 +169,28 @@ const getProductFromRequest = async (
   const aggregation =
     key &&
     route &&
-    (await getAggregationWithName(
-      key.aggregationName,
+    (await getAggregationWithId(
+      key.aggregationId,
       key.supplierId,
       key.gmdnCode,
     ));
 
-  if (!key || !route || !aggregation || aggregation.length === 0) {
+  if (!key || !route || !aggregation || aggregation.products.length === 0) {
     res.status(404).render("not-found");
     return undefined;
   }
 
-  return { key, route };
+  const pageKey: ProductPageKey = {
+    ...key,
+    aggregationName: aggregation.aggregation.aggregationName,
+  };
+
+  return { key: pageKey, route };
 };
 
 const renderProductPage = async (
   res: Response,
-  key: ProductKey,
+  key: ProductPageKey,
   route: ProductRoute,
 ) => {
   const trustData = await getProductTrustData(toProductScope(key));
@@ -229,12 +237,10 @@ export const postMarkUseful = async (req: Request, res: Response) => {
   const result = postMarkUsefulSchema.safeParse(req.body);
 
   if (!result.success) {
-    return res
-      .status(400)
-      .send("Aggregation name, supplier ID and evidence ID are required");
+    return res.status(400).send("Aggregation ID and evidence ID are required");
   }
 
-  const { aggregationName, evidenceId, supplierId } = result.data;
+  const { aggregationId, evidenceId } = result.data;
 
   // Get the user ID from the session or request context
   const userId = req.user?.id;
@@ -249,9 +255,8 @@ export const postMarkUseful = async (req: Request, res: Response) => {
       .withSchema("app")
       .insertInto("product_evidence_useful")
       .values({
-        aggregationName,
+        aggregationId,
         evidenceId: evidenceId,
-        manufacturerId: supplierId,
         userId,
       })
       .execute();
@@ -261,8 +266,7 @@ export const postMarkUseful = async (req: Request, res: Response) => {
       .selectFrom("product_evidence_useful")
       .select(db.fn.count<string>("evidenceId").as("count"))
       .where("evidenceId", "=", evidenceId)
-      .where("aggregationName", "=", aggregationName)
-      .where("manufacturerId", "=", supplierId)
+      .where("aggregationId", "=", aggregationId)
       .execute();
 
     // Postgres returns count() as a bigint, which pg gives as a string
@@ -280,12 +284,10 @@ export const postUnmarkUseful = async (req: Request, res: Response) => {
   const result = postMarkUsefulSchema.safeParse(req.body);
 
   if (!result.success) {
-    return res
-      .status(400)
-      .send("Aggregation name, supplier ID and evidence ID are required");
+    return res.status(400).send("Aggregation ID and evidence ID are required");
   }
 
-  const { aggregationName, evidenceId, supplierId } = result.data;
+  const { aggregationId, evidenceId } = result.data;
 
   // Get the user ID from the session or request context
   const userId = req.user?.id;
@@ -300,8 +302,7 @@ export const postUnmarkUseful = async (req: Request, res: Response) => {
       .withSchema("app")
       .deleteFrom("product_evidence_useful")
       .where("evidenceId", "=", evidenceId)
-      .where("aggregationName", "=", aggregationName)
-      .where("manufacturerId", "=", supplierId)
+      .where("aggregationId", "=", aggregationId)
       .where("userId", "=", userId)
       .execute();
 
@@ -309,8 +310,7 @@ export const postUnmarkUseful = async (req: Request, res: Response) => {
       .withSchema("app")
       .selectFrom("product_evidence_useful")
       .select(db.fn.count<string>("evidenceId").as("count"))
-      .where("aggregationName", "=", aggregationName)
-      .where("manufacturerId", "=", supplierId)
+      .where("aggregationId", "=", aggregationId)
       .where("evidenceId", "=", evidenceId)
       .execute();
 
@@ -551,7 +551,7 @@ export const postAddEvidenceContactSelf = async (
 const renderProductTrustsPage = async (
   req: Request,
   res: Response,
-  key: ProductKey,
+  key: ProductPageKey,
   route: ProductRoute,
 ) => {
   const evidenceCards = await getEvidenceCardsForProduct(
@@ -560,6 +560,7 @@ const renderProductTrustsPage = async (
   );
 
   const viewModel: ProductTrusts = {
+    aggregationId: key.aggregationId,
     aggregationName: key.aggregationName,
     evidenceCards: evidenceCards.map((evidenceCard) => ({
       ...evidenceCard,
@@ -568,7 +569,6 @@ const renderProductTrustsPage = async (
           ? null
           : route.getTrustHref(evidenceCard.organisationId),
     })),
-    supplierId: key.supplierId,
     supplierName: route.supplierName,
   };
 
@@ -609,7 +609,7 @@ export const renderProductTrustsInCategory = async (
 const renderProductRelatedTrustsPage = async (
   req: Request,
   res: Response,
-  key: ProductKey,
+  key: ProductPageKey,
   route: ProductRoute,
 ) => {
   const contracts = await getProductRelatedContracts(toProductScope(key));
@@ -636,7 +636,7 @@ const renderProductRelatedTrustsPage = async (
 const renderProductRelatedContractPage = async (
   req: Request,
   res: Response,
-  key: ProductKey,
+  key: ProductPageKey,
   route: ProductRoute,
 ) => {
   const contractRef = req.params.contractId as string;
@@ -728,15 +728,14 @@ export const renderProductRelatedTrustsInCategory = async (
 const renderProductTrustExperiencePage = async (
   req: Request,
   res: Response,
-  key: ProductKey,
+  key: ProductPageKey,
   route: ProductRoute,
 ) => {
   const organisationId = Number(req.params.trustId);
   const trustExperience =
     Number.isInteger(organisationId) &&
     (await getTrustExperienceForAggregation(
-      key.aggregationName,
-      key.supplierId,
+      key.aggregationId,
       organisationId,
       req.user?.id,
     ));
@@ -752,6 +751,7 @@ const renderProductTrustExperiencePage = async (
   );
 
   res.render("product/trust", {
+    aggregationId: key.aggregationId,
     aggregationName: key.aggregationName,
     breadcrumbs: [
       ...route.breadcrumbs,
@@ -762,7 +762,6 @@ const renderProductTrustExperiencePage = async (
       },
     ],
     contracts,
-    supplierId: key.supplierId,
     supplierName: route.supplierName,
     trustExperience,
   });
@@ -811,9 +810,9 @@ async function createEvidenceCardForOrganisation(
   const genericEvidenceType = 8;
 
   // Evidence is linked to the product's aggregation rather than the product itself
-  const aggregation = await getAggregationForProductId(productId);
+  const aggregationId = await getAggregationIdForProductId(productId);
 
-  if (!aggregation) {
+  if (aggregationId === null) {
     throw new Error(`No aggregation found for product ID ${String(productId)}`);
   }
 
@@ -834,9 +833,8 @@ async function createEvidenceCardForOrganisation(
       .withSchema("app")
       .insertInto("product_evidence")
       .values({
-        aggregationName: aggregation.aggregationName,
+        aggregationId,
         evidenceId: evidence.evidenceId,
-        manufacturerId: aggregation.manufacturerId,
       })
       .executeTakeFirstOrThrow();
 

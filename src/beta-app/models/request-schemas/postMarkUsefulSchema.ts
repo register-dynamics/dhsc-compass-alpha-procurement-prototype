@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 export const postMarkUsefulSchema = z.object({
-  aggregationName: z.string().trim().min(1),
+  aggregationId: z.coerce.number().int().positive().nonoptional(),
   evidenceId: z.coerce.number().positive().nonoptional(),
-  supplierId: z.coerce.number().int().positive().nonoptional(),
 });

@@ -44,16 +44,16 @@ vi.mock("../database/client.js", () => ({
 }));
 
 const {
-  getAggregationForProductIdMock,
-  getAggregationWithNameMock,
+  getAggregationIdForProductIdMock,
+  getAggregationWithIdMock,
   getContractsForTrustAndProductMock,
   getProductTrustDataMock,
   getSupplierInCategoryMock,
   getSupplierInSearchMock,
   getTrustExperienceForAggregationMock,
 } = vi.hoisted(() => ({
-  getAggregationForProductIdMock: vi.fn(),
-  getAggregationWithNameMock: vi.fn(),
+  getAggregationIdForProductIdMock: vi.fn(),
+  getAggregationWithIdMock: vi.fn(),
   getContractsForTrustAndProductMock: vi.fn(),
   getProductTrustDataMock: vi.fn(),
   getSupplierInCategoryMock: vi.fn(),
@@ -63,8 +63,8 @@ const {
 
 vi.mock("../services/productsService.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../services/productsService.js")>()),
-  getAggregationForProductId: getAggregationForProductIdMock,
-  getAggregationWithName: getAggregationWithNameMock,
+  getAggregationIdForProductId: getAggregationIdForProductIdMock,
+  getAggregationWithId: getAggregationWithIdMock,
   getTrustExperienceForAggregation: getTrustExperienceForAggregationMock,
 }));
 
@@ -87,7 +87,9 @@ const supplierPage = (overrides: Record<string, unknown> = {}) => ({
     { href: "/", text: "Home" },
     { href: "/search", text: "Search" },
   ],
-  devices: [{ aggregationName: "Pump", href: "", trustCount: 0 }],
+  devices: [
+    { aggregationId: 21, aggregationName: "Pump", href: "", trustCount: 0 },
+  ],
   deviceTypeId: 40,
   deviceTypePath: "/category/7/device-type/40",
   gmdnTerm: "Infusion pump",
@@ -98,10 +100,24 @@ const supplierPage = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const productParams = {
-  aggregationName: "Pump",
+  aggregationId: "21",
   deviceTypeId: "40",
   supplierId: "3",
 };
+
+// Aggregation 21, "Pump", from supplier 3, with its products of device type 40
+const pumpAggregation = (
+  products: unknown[] = [{ aggregationId: 21, deviceId: 5, manufacturerId: 3 }],
+) => ({
+  aggregation: {
+    aggregationId: 21,
+    aggregationName: "Pump",
+    aggregationType: "model",
+    deviceId: 5,
+    manufacturerId: 3,
+  },
+  products,
+});
 
 const notFound = () => {
   const render = vi.fn();
@@ -117,18 +133,15 @@ describe("Product controller", () => {
     maxMock.mockReset();
     selectFromMock.mockReset();
     startTransactionMock.mockReset();
-    getAggregationWithNameMock.mockReset();
+    getAggregationWithIdMock.mockReset();
     getProductTrustDataMock.mockReset();
     getSupplierInCategoryMock.mockReset();
     getSupplierInSearchMock.mockReset();
     getTrustExperienceForAggregationMock.mockReset();
     getContractsForTrustAndProductMock.mockReset();
 
-    getAggregationForProductIdMock.mockReset();
-    getAggregationForProductIdMock.mockResolvedValue({
-      aggregationName: "Pump",
-      manufacturerId: 3,
-    });
+    getAggregationIdForProductIdMock.mockReset();
+    getAggregationIdForProductIdMock.mockResolvedValue(21);
 
     countMock.mockReturnValue({
       as: vi.fn().mockReturnValue("totalUsefulCount"),
@@ -139,11 +152,11 @@ describe("Product controller", () => {
   });
 
   it.each([
-    ["the aggregation name is missing", { aggregationName: undefined }],
+    ["the aggregation ID is invalid", { aggregationId: "abc" }],
     ["the supplier ID is invalid", { supplierId: "abc" }],
     ["the device type ID is invalid", { deviceTypeId: "abc" }],
   ])(
-    "GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationName returns 404 when %s",
+    "GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId returns 404 when %s",
     async (_, params) => {
       const { render, res, status } = notFound();
 
@@ -158,7 +171,7 @@ describe("Product controller", () => {
       expect(status).toHaveBeenCalledWith(404);
       expect(render).toHaveBeenCalledWith("not-found");
       expect(getSupplierInSearchMock).not.toHaveBeenCalled();
-      expect(getAggregationWithNameMock).not.toHaveBeenCalled();
+      expect(getAggregationWithIdMock).not.toHaveBeenCalled();
     },
   );
 
@@ -167,11 +180,18 @@ describe("Product controller", () => {
     [
       "the aggregation isn't one of the supplier's devices of the type",
       supplierPage({
-        devices: [{ aggregationName: "Other", href: "", trustCount: 0 }],
+        devices: [
+          {
+            aggregationId: 22,
+            aggregationName: "Other",
+            href: "",
+            trustCount: 0,
+          },
+        ],
       }),
     ],
   ])(
-    "GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationName returns 404 when %s",
+    "GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId returns 404 when %s",
     async (_, page) => {
       getSupplierInSearchMock.mockResolvedValue(page);
       const { render, res, status } = notFound();
@@ -183,13 +203,13 @@ describe("Product controller", () => {
 
       expect(status).toHaveBeenCalledWith(404);
       expect(render).toHaveBeenCalledWith("not-found");
-      expect(getAggregationWithNameMock).not.toHaveBeenCalled();
+      expect(getAggregationWithIdMock).not.toHaveBeenCalled();
     },
   );
 
-  it("GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationName returns 404 when the aggregation has no products of the type", async () => {
+  it("GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId returns 404 when the aggregation has no products of the type", async () => {
     getSupplierInSearchMock.mockResolvedValue(supplierPage());
-    getAggregationWithNameMock.mockResolvedValue([]);
+    getAggregationWithIdMock.mockResolvedValue(pumpAggregation([]));
     const { render, res, status } = notFound();
 
     await renderProduct(
@@ -197,13 +217,13 @@ describe("Product controller", () => {
       res,
     );
 
-    expect(getAggregationWithNameMock).toHaveBeenCalledWith("Pump", 3, 40);
+    expect(getAggregationWithIdMock).toHaveBeenCalledWith(21, 3, 40);
     expect(status).toHaveBeenCalledWith(404);
     expect(render).toHaveBeenCalledWith("not-found");
     expect(getProductTrustDataMock).not.toHaveBeenCalled();
   });
 
-  it("GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationName renders the product for the device type in the URL", async () => {
+  it("GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId renders the product for the device type in the URL", async () => {
     const trustData = {
       contractCount: 2,
       documentCounts: [{ count: 2, documentType: "Business case" }],
@@ -225,9 +245,7 @@ describe("Product controller", () => {
         searchQueryString: "?q=pump",
       }),
     );
-    getAggregationWithNameMock.mockResolvedValue([
-      { aggregationName: "Pump", deviceId: 5, manufacturerId: 3 },
-    ]);
+    getAggregationWithIdMock.mockResolvedValue(pumpAggregation());
     getProductTrustDataMock.mockResolvedValue({
       exact: trustData,
       related: relatedTrustData,
@@ -240,7 +258,7 @@ describe("Product controller", () => {
     );
 
     expect(getProductTrustDataMock).toHaveBeenCalledWith({
-      aggregationName: "Pump",
+      aggregationId: 21,
       gmdnCode: 40,
       manufacturerId: 3,
     });
@@ -259,13 +277,13 @@ describe("Product controller", () => {
         trustData,
       },
       relatedTrustsHref:
-        "/device-type/40/supplier/3/product/Pump/related-trusts?q=pump",
+        "/device-type/40/supplier/3/product/21/related-trusts?q=pump",
       supplierHref: "/category/7/device-type/40/supplier/3",
-      trustsHref: "/device-type/40/supplier/3/product/Pump/trusts?q=pump",
+      trustsHref: "/device-type/40/supplier/3/product/21/trusts?q=pump",
     });
   });
 
-  it("GET /category/:categoryId/device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationName links within its own path", async () => {
+  it("GET /category/:categoryId/device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId links within its own path", async () => {
     const emptyTrustData = {
       contractCount: 0,
       documentCounts: [],
@@ -275,9 +293,7 @@ describe("Product controller", () => {
     getSupplierInCategoryMock.mockResolvedValue(
       supplierPage({ supplierPath: "/category/7/device-type/40/supplier/3" }),
     );
-    getAggregationWithNameMock.mockResolvedValue([
-      { aggregationName: "Pump", deviceId: 5, manufacturerId: 3 },
-    ]);
+    getAggregationWithIdMock.mockResolvedValue(pumpAggregation());
     getProductTrustDataMock.mockResolvedValue({
       exact: emptyTrustData,
       related: emptyTrustData,
@@ -298,16 +314,14 @@ describe("Product controller", () => {
       expect.objectContaining({
         deviceTypeHref: "/category/7/device-type/40",
         supplierHref: "/category/7/device-type/40/supplier/3",
-        trustsHref: "/category/7/device-type/40/supplier/3/product/Pump/trusts",
+        trustsHref: "/category/7/device-type/40/supplier/3/product/21/trusts",
       }),
     );
   });
 
-  it("GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationName/trust/:trustId returns 404 when the trust ID is invalid", async () => {
+  it("GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId/trust/:trustId returns 404 when the trust ID is invalid", async () => {
     getSupplierInSearchMock.mockResolvedValue(supplierPage());
-    getAggregationWithNameMock.mockResolvedValue([
-      { aggregationName: "Pump", deviceId: 5, manufacturerId: 3 },
-    ]);
+    getAggregationWithIdMock.mockResolvedValue(pumpAggregation());
     const { render, res, status } = notFound();
 
     await renderProductTrustExperience(
@@ -323,11 +337,9 @@ describe("Product controller", () => {
     expect(getTrustExperienceForAggregationMock).not.toHaveBeenCalled();
   });
 
-  it("GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationName/trust/:trustId returns 404 when the trust is not found", async () => {
+  it("GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId/trust/:trustId returns 404 when the trust is not found", async () => {
     getSupplierInSearchMock.mockResolvedValue(supplierPage());
-    getAggregationWithNameMock.mockResolvedValue([
-      { aggregationName: "Pump", deviceId: 5, manufacturerId: 3 },
-    ]);
+    getAggregationWithIdMock.mockResolvedValue(pumpAggregation());
     getTrustExperienceForAggregationMock.mockResolvedValue(undefined);
     const { render, res, status } = notFound();
 
@@ -340,8 +352,7 @@ describe("Product controller", () => {
     );
 
     expect(getTrustExperienceForAggregationMock).toHaveBeenCalledWith(
-      "Pump",
-      3,
+      21,
       99,
       undefined,
     );
@@ -349,7 +360,7 @@ describe("Product controller", () => {
     expect(render).toHaveBeenCalledWith("not-found");
   });
 
-  it("GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationName/trust/:trustId renders the trust's experience with breadcrumbs", async () => {
+  it("GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId/trust/:trustId renders the trust's experience with breadcrumbs", async () => {
     const trustExperience = {
       organisationId: 7,
       organisationName: "Barts Health NHS Trust",
@@ -366,9 +377,7 @@ describe("Product controller", () => {
       },
     ];
     getSupplierInSearchMock.mockResolvedValue(supplierPage());
-    getAggregationWithNameMock.mockResolvedValue([
-      { aggregationName: "Pump", deviceId: 5, manufacturerId: 3 },
-    ]);
+    getAggregationWithIdMock.mockResolvedValue(pumpAggregation());
     getTrustExperienceForAggregationMock.mockResolvedValue(trustExperience);
     getContractsForTrustAndProductMock.mockResolvedValue(contracts);
 
@@ -383,23 +392,23 @@ describe("Product controller", () => {
     );
 
     expect(getContractsForTrustAndProductMock).toHaveBeenCalledWith(
-      { aggregationName: "Pump", gmdnCode: 40, manufacturerId: 3 },
+      { aggregationId: 21, gmdnCode: 40, manufacturerId: 3 },
       "Barts Health NHS Trust",
     );
     expect(render).toHaveBeenCalledWith("product/trust", {
+      aggregationId: 21,
       aggregationName: "Pump",
       breadcrumbs: [
         { href: "/", text: "Home" },
         { href: "/search", text: "Search" },
         { href: "/device-type/40/supplier/3", text: "Acme Medical" },
-        { href: "/device-type/40/supplier/3/product/Pump", text: "Pump" },
+        { href: "/device-type/40/supplier/3/product/21", text: "Pump" },
         {
-          href: "/device-type/40/supplier/3/product/Pump/trusts",
+          href: "/device-type/40/supplier/3/product/21/trusts",
           text: "Trusts sharing experience with this device",
         },
       ],
       contracts,
-      supplierId: 3,
       supplierName: "Acme Medical",
       trustExperience,
     });
@@ -423,7 +432,7 @@ describe("Product controller", () => {
     const send = vi.fn();
     await postMarkUseful(
       {
-        body: { aggregationName: "Pump", evidenceId: "12", supplierId: "3" },
+        body: { aggregationId: "21", evidenceId: "12" },
         user: { id: 56 },
       } as unknown as Request,
       { send, status } as unknown as Response,
@@ -432,9 +441,8 @@ describe("Product controller", () => {
     expect(insertIntoMock).toHaveBeenCalledWith("product_evidence_useful");
     expect(insertQuery.values).toHaveBeenCalledWith(
       expect.objectContaining({
-        aggregationName: "Pump",
+        aggregationId: 21,
         evidenceId: 12,
-        manufacturerId: 3,
         userId: 56,
       }),
     );
@@ -460,7 +468,7 @@ describe("Product controller", () => {
     const send = vi.fn();
     await postUnmarkUseful(
       {
-        body: { aggregationName: "Pump", evidenceId: 12, supplierId: 3 },
+        body: { aggregationId: 21, evidenceId: 12 },
         user: { id: 56 },
       } as unknown as Request,
       { send, status } as unknown as Response,
@@ -470,27 +478,21 @@ describe("Product controller", () => {
     expect(deleteQuery.where).toHaveBeenNthCalledWith(1, "evidenceId", "=", 12);
     expect(deleteQuery.where).toHaveBeenNthCalledWith(
       2,
-      "aggregationName",
+      "aggregationId",
       "=",
-      "Pump",
+      21,
     );
-    expect(deleteQuery.where).toHaveBeenNthCalledWith(
-      3,
-      "manufacturerId",
-      "=",
-      3,
-    );
-    expect(deleteQuery.where).toHaveBeenNthCalledWith(4, "userId", "=", 56);
+    expect(deleteQuery.where).toHaveBeenNthCalledWith(3, "userId", "=", 56);
     expect(status).toHaveBeenCalledWith(200);
     expect(send).toHaveBeenCalledWith({ count: 2 });
   });
 
-  it("GET /product/mark-useful should return 400 if the supplier ID is missing", async () => {
+  it("GET /product/mark-useful should return 400 if the aggregation ID is missing", async () => {
     const status = vi.fn().mockReturnThis();
     const send = vi.fn();
     await postMarkUseful(
       {
-        body: { aggregationName: "Pump", evidenceId: 1 },
+        body: { evidenceId: 1 },
         user: { id: 1 },
       } as unknown as Request,
       { send, status } as unknown as Response,
@@ -510,7 +512,7 @@ describe("Product controller", () => {
 
     expect(status).toHaveBeenCalledWith(400);
     expect(send).toHaveBeenCalledWith(
-      "Aggregation name, supplier ID and evidence ID are required",
+      "Aggregation ID and evidence ID are required",
     );
   });
 
@@ -519,7 +521,7 @@ describe("Product controller", () => {
     const send = vi.fn();
     await postMarkUseful(
       {
-        body: { aggregationName: "Pump", evidenceId: 1, supplierId: 3 },
+        body: { aggregationId: 21, evidenceId: 1 },
       } as unknown as Request,
       { send, status } as unknown as Response,
     );
@@ -541,7 +543,7 @@ describe("Product controller", () => {
 
     await postMarkUseful(
       {
-        body: { aggregationName: "Pump", evidenceId: 1, supplierId: 3 },
+        body: { aggregationId: 21, evidenceId: 1 },
         user: { id: 3 },
       } as unknown as Request,
       { send, status } as unknown as Response,
@@ -556,13 +558,13 @@ describe("Product controller", () => {
     const status = vi.fn().mockReturnThis();
     const send = vi.fn();
     await postUnmarkUseful(
-      { body: { aggregationName: "Pump" } } as unknown as Request,
+      { body: { aggregationId: 21 } } as unknown as Request,
       { send, status } as unknown as Response,
     );
 
     expect(status).toHaveBeenCalledWith(400);
     expect(send).toHaveBeenCalledWith(
-      "Aggregation name, supplier ID and evidence ID are required",
+      "Aggregation ID and evidence ID are required",
     );
   });
 
@@ -571,7 +573,7 @@ describe("Product controller", () => {
     const send = vi.fn();
     await postUnmarkUseful(
       {
-        body: { aggregationName: "Pump", evidenceId: 1, supplierId: 3 },
+        body: { aggregationId: 21, evidenceId: 1 },
       } as unknown as Request,
       { send, status } as unknown as Response,
     );
@@ -593,7 +595,7 @@ describe("Product controller", () => {
 
     await postUnmarkUseful(
       {
-        body: { aggregationName: "Pump", evidenceId: 1, supplierId: 3 },
+        body: { aggregationId: 21, evidenceId: 1 },
         user: { id: 3 },
       } as unknown as Request,
       { send, status } as unknown as Response,

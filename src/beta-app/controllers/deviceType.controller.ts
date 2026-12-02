@@ -255,7 +255,7 @@ const withProductHrefs = (
 ) =>
   devices.map((device) => ({
     ...device,
-    href: `${productPathPrefix}/product/${encodeURIComponent(device.aggregationName)}${searchQueryString}`,
+    href: `${productPathPrefix}/product/${String(device.aggregationId)}${searchQueryString}`,
   }));
 
 // The supplier's devices of this type, for the path in the URL. Returns

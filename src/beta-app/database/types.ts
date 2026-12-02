@@ -24,8 +24,9 @@ export interface Database {
   // external schema
   gmdn_category: GmdnCategoryTable;
   gmdn_category_term: GmdnCategoryTermTable;
-  gmdn: GmdnTable;
+  gmdn_term: GmdnTermTable;
   device_type: DeviceTypeTable;
+  aggregation: AggregationTable;
   products: ProductTable;
   atamis_contracts: AtamisContractTable;
   atamis_to_gmdn: AtamisToGmdnMappingTable;
@@ -49,8 +50,7 @@ export interface ContactTable {
 export type ProductEvidence = Selectable<ProductEvidenceTable>;
 
 export interface ProductEvidenceTable {
-  aggregationName: string;
-  manufacturerId: number;
+  aggregationId: number;
   evidenceId: number;
 }
 
@@ -123,8 +123,7 @@ export interface EvidenceContactsTable {
 export type ProductEvidenceUseful = Selectable<ProductEvidenceUsefulTable>;
 
 export interface ProductEvidenceUsefulTable {
-  aggregationName: string;
-  manufacturerId: number;
+  aggregationId: number;
   evidenceId: number;
   userId: number;
   dateMarkedUseful: Generated<Date>;
@@ -153,8 +152,8 @@ export interface SearchTable {
 export type AggregationSearch = Selectable<AggregationSearchTable>;
 
 export interface AggregationSearchTable {
+  aggregationId: number;
   aggregationName: string;
-  manufacturerId: number;
   manufacturerName: null | string;
   manufacturerCountry: null | string;
   aggregationType: null | string;
@@ -175,13 +174,8 @@ export interface DeviceTypeSearchTable {
   gmdnTermName: string;
   manufacturerId: number;
   manufacturerName: string;
-  aggregationName: string;
-  aggregationType: null | string;
-  productCount: number;
-  deviceIds: number[];
-  brandTradeNames: string[];
-  models: string[];
-  productCodes: string[];
+  // Number of the supplier's aggregations of this device type
+  deviceCount: number;
   searchDoc: string;
 }
 
@@ -246,9 +240,9 @@ export interface GmdnCategoryTermTable {
   termCode: number;
 }
 
-export type Gmdn = Selectable<GmdnTable>;
+export type GmdnTerm = Selectable<GmdnTermTable>;
 
-export interface GmdnTable {
+export interface GmdnTermTable {
   gmdnCode: number;
   gmdnTermName: string;
 }
@@ -275,8 +269,17 @@ export interface ProductTable {
   model: null | string;
   productCode: null | string;
   manufacturerId: number;
-  aggregationName: null | string;
-  aggregationType: null | string;
+  aggregationId: number;
+}
+
+export type Aggregation = Selectable<AggregationTable>;
+
+export interface AggregationTable {
+  aggregationId: number;
+  deviceId: number;
+  manufacturerId: number;
+  aggregationName: string;
+  aggregationType: string;
 }
 
 export type AtamisContract = Selectable<AtamisContractTable>;
