@@ -1,0 +1,222 @@
+{#
+  Search results mockup. Everything below the mock data block is
+  src/beta-app/views/search-results.html as it is, so changes made here can be
+  diffed and lifted straight into the beta. Only the layout differs (the MVP
+  signed-in layout instead of the beta's layouts/base.html).
+
+  The mock data uses the variable and field names that
+  beta-app/controllers/search.controller.ts passes to the template, plus
+  the proposed aggregationCount (see searchResults). No real
+  search or filtering: the forms reload this page with the same data, and
+  result links use the beta's routes, so they do not resolve here.
+#}
+
+{% extends "mvp/branded-device/_layout.html" %}
+
+{# ---- Mock data: delete this block when lifting into the beta ---- #}
+{% set searchTerm = "cannula" %}
+{% set searchPage = 1 %}
+{% set searchOffset = 1 %}
+{% set searchResultsCount = 9870 %}
+{% set searchMaxPages = 395 %}
+{% set searchQueryString = "?q=cannula" %}
+{% set categoriesQueryString = "" %}
+{% set searchResultCategories = [
+  { code: "10001", name: "Non-active", count: 13747, checked: false },
+  { code: "10002", name: "Surgical invasive", count: 11286, checked: false },
+  { code: "10003", name: "Surgical", count: 11127, checked: false },
+  { code: "10004", name: "Cannulae and associated devices", count: 10553, checked: false },
+  { code: "10005", name: "Cannulae", count: 9971, checked: false },
+  { code: "10006", name: "Transient surgical invasive", count: 9705, checked: false },
+  { code: "10007", name: "Catheterization/Cannulation/Fluid path devices", count: 8935, checked: false },
+  { code: "10008", name: "Single use", count: 7876, checked: false },
+  { code: "10009", name: "Fluid/Material transfer devices", count: 6102, checked: false }
+] %}
+{# One result per device type and supplier. aggregationCount is a proposed
+   field: the number of device names (aggregationName) for that pair. #}
+{% set searchResults = [
+  { gmdnCode: "20001", gmdnTermName: "Abdominal/ENT/orthopaedic surgical probe, reusable", manufacturerId: "1", manufacturerName: "Casis International", aggregationCount: 23 },
+  { gmdnCode: "20001", gmdnTermName: "Abdominal/ENT/orthopaedic surgical probe, reusable", manufacturerId: "2", manufacturerName: "Multifront International", aggregationCount: 1 },
+  { gmdnCode: "20002", gmdnTermName: "Abortion suction system manual aspirator", manufacturerId: "3", manufacturerName: "Medbar Tibbi Malzemeler Turizm San. Tic. A.S.", aggregationCount: 1 },
+  { gmdnCode: "20002", gmdnTermName: "Abortion suction system manual aspirator", manufacturerId: "4", manufacturerName: "WomanCare Global", aggregationCount: 1 },
+  { gmdnCode: "20003", gmdnTermName: "Airway device cleaning utensil, noninvasive, single-use", manufacturerId: "5", manufacturerName: "ICU Medical, Inc.", aggregationCount: 3 },
+  { gmdnCode: "20004", gmdnTermName: "Airway suction catheter", manufacturerId: "6", manufacturerName: "Rhein Enterprise (PVT) Ltd", aggregationCount: 1 },
+  { gmdnCode: "20005", gmdnTermName: "Ambulatory insulin infusion administration set", manufacturerId: "7", manufacturerName: "Roche Diabetes Care GmbH", aggregationCount: 1 },
+  { gmdnCode: "20006", gmdnTermName: "Ambulatory insulin infusion administration set/reservoir kit", manufacturerId: "8", manufacturerName: "ViCentra B.V.", aggregationCount: 1 },
+  { gmdnCode: "20007", gmdnTermName: "Amsler grid", manufacturerId: "9", manufacturerName: "Sterimedix Ltd", aggregationCount: 1 },
+  { gmdnCode: "20008", gmdnTermName: "Anaesthesia breathing circuit, single-use", manufacturerId: "10", manufacturerName: "Parker Hannifin Corporation Precision Fluidics Division", aggregationCount: 1 },
+  { gmdnCode: "20009", gmdnTermName: "Anaesthesia conduction filter", manufacturerId: "11", manufacturerName: "PAJUNK GmbH Medizintechnologie", aggregationCount: 1 },
+  { gmdnCode: "20010", gmdnTermName: "Aortic arch perfusion cannula vented cap", manufacturerId: "12", manufacturerName: "LivaNova USA, Inc.", aggregationCount: 1 },
+  { gmdnCode: "20010", gmdnTermName: "Aortic arch perfusion cannula vented cap", manufacturerId: "13", manufacturerName: "Med Europe European Medical Supplies S.r.l.", aggregationCount: 1 },
+  { gmdnCode: "20011", gmdnTermName: "Aqueous/vitreous humour replacement medium kit", manufacturerId: "14", manufacturerName: "Optikon 2000 S.p.A. società unipersonale", aggregationCount: 2 },
+  { gmdnCode: "20012", gmdnTermName: "Arterial blood sampling kit", manufacturerId: "15", manufacturerName: "Becton, Dickinson and Company", aggregationCount: 1 },
+  { gmdnCode: "20012", gmdnTermName: "Arterial blood sampling kit", manufacturerId: "16", manufacturerName: "Edwards Lifesciences LLC", aggregationCount: 2 },
+  { gmdnCode: "20013", gmdnTermName: "Arterial/central venous catheterization support/maintenance kit, non-medicated", manufacturerId: "17", manufacturerName: "ITL Asia Pacific Sdn. Bhd.", aggregationCount: 1 },
+  { gmdnCode: "20013", gmdnTermName: "Arterial/central venous catheterization support/maintenance kit, non-medicated", manufacturerId: "18", manufacturerName: "Vygon", aggregationCount: 2 },
+  { gmdnCode: "20014", gmdnTermName: "Arthroscopic access cannula, reusable", manufacturerId: "19", manufacturerName: "ANESTHESIA MEDICAL", aggregationCount: 1 }
+] %}
+{# ---- End of mock data ---- #}
+
+{% from "breadcrumb/macro.njk" import breadcrumb %}
+{% from "checkboxes/macro.njk" import checkboxes %}
+
+{% set pageName = "Search results" %}
+
+{% block beforeContent %}
+    {{ breadcrumb({
+    items: [
+      {
+        href: "/",
+        text: "Home"
+      }
+    ]
+  }) }}
+{% endblock %}
+
+{% block content %}
+    <div class="nhsuk-grid-row nhs-u-margin-top-7">
+        <div class="nhsuk-grid-column-full">
+            <h1 class="nhsuk-heading-l">Search results</h1>
+
+            {# Search bar #}
+            <div class="app-filters nhsuk-u-margin-top-5 nhsuk-u-margin-bottom-5">
+                <div class="app-filters-container">
+                    <form method="get" novalidate="">
+                        <div class="nhsuk-form-group nhsuk-u-margin-bottom-0">
+                            <label class="nhsuk-label" for="q">
+                                Search again by device name or type
+                            </label>
+                            <input class="nhsuk-input nhsuk-input--width-20" id="q" name="q" type="search" value="{{ searchTerm }}">
+                            <button class="nhsuk-button nhsuk-button--secondary nhsuk-u-margin-left-2 nhsuk-button--small nhsuk-u-margin-bottom-0" data-module="nhsuk-button" type="submit" data-nhsuk-button-init="">
+                                Search
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="nhsuk-grid-row">
+            {# Filters Sidebar #}
+            <div class="app-grid-column-filters">
+                <div class="nhsuk-card nhsuk-card--feature app-filters">
+                    <div class="nhsuk-card__content nhsuk-card__content--feature">
+                        <form method="get">
+                            <input type="hidden" name="q" value="{{ searchTerm }}" style="display: none;">
+                            <h3 class="nhsuk-card__heading nhsuk-card__heading--feature">
+                                Filter results
+                            </h3>
+
+                            {# Category Filter #}
+                            <div class="nhsuk-form-group">
+                                <fieldset class="nhsuk-fieldset">
+                                    <legend class="nhsuk-fieldset__legend nhsuk-fieldset__legend--s">
+                                        Category (GMDN)
+                                    </legend>
+
+                                    <div id="category-items" style="max-height: 30em; overflow-y: scroll; overflow-x: visible; border-bottom: 1px solid #4c6272" class="nhsuk-checkboxes nhsuk-checkboxes--small" data-module="nhsuk-checkboxes" data-nhsuk-checkboxes-init="">
+                                        {% for category in searchResultCategories | sort(true, true, "selected") %}
+                                            <div class="nhsuk-checkboxes__item">
+                                                {% set categoryChecked = "checked" if category.checked else 
+                                                    "" %}
+                                                <input class="nhsuk-checkboxes__input" id="category-{{ category.code }}" name="[category]" type="checkbox" value="{{ category.code }}" {{ categoryChecked }}>
+                                                <label class="nhsuk-label nhsuk-checkboxes__label" for="category-{{ category.code }}">
+                                                    {% if category.name %}
+                                                        {{ category.name }}
+                                                    {% else %}
+                                                        No category
+                                                    {% endif %}
+                                                    ({{ category.count }})
+                                                </label>
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                </fieldset>
+                            </div>                   
+
+                            <div class="nhsuk-button-group">
+                                <button class="nhsuk-button nhsuk-button--secondary app-button--small" data-module="nhsuk-button" formmethod="get" role="search" type="submit" data-nhsuk-button-init="">
+                                    Update results
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            {# Results Column #}
+            <div class="app-grid-column-results">
+                <h3 class="nhsuk-heading-m nhsuk-u-padding-bottom-2">Medical devices</h3>
+                {% set resultsCount = searchResults | length %}
+                <p class="nhsuk-caption-m ...">
+                Showing
+                {% if resultsCount > 0 %}
+                    <strong>{{ searchOffset }}</strong> to <strong>{{ searchOffset + resultsCount - 1 }}</strong>
+                {% else %}
+                    <strong>0</strong>
+                {% endif %}
+                of <strong>{{ searchResultsCount }}</strong> results
+                </p>
+
+                {% for result in searchResults %}
+                    <div class="nhsuk-card nhsuk-card--clickable app-card--compact">
+                        <div class="nhsuk-card__content">
+                            <h4 class="nhsuk-card__heading nhsuk-heading-s">
+                                <a class="nhsuk-card__link" href="/device-type/{{ result.gmdnCode }}/supplier/{{ result.manufacturerId }}{{ searchQueryString }}">
+                                    {{ result.gmdnTermName }}
+                                    <span class="nhsuk-u-visually-hidden">by {{ result.manufacturerName }}</span>
+                                </a>
+                            </h4>
+                            <dl class="nhsuk-summary-list">
+                                <div class="nhsuk-summary-list__row">
+                                    <dt class="nhsuk-summary-list__key">
+                                    Supplier
+                                    </dt>
+                                    <dd class="nhsuk-summary-list__value">
+                                    {{ result.manufacturerName }}
+                                    </dd>
+                                </div>
+                                <div class="nhsuk-summary-list__row">
+                                    <dt class="nhsuk-summary-list__key">
+                                    Number of devices
+                                    </dt>
+                                    <dd class="nhsuk-summary-list__value">
+                                    {{ result.aggregationCount }}
+                                    </dd>
+                                </div>
+                            </dl>
+                        </div>
+                    </div>
+                {% endfor %}
+
+                {# Pagination #}
+                <nav class="nhsuk-pagination nhsuk-pagination--numbered" role="navigation" aria-label="Pagination">
+                    <ul class="nhsuk-pagination__list">
+                        {% set min_page = (1 if searchPage <= 2 else searchPage - 2) %}
+                        {% set max_page = (searchMaxPages if searchPage + 2 >= searchMaxPages else 
+                            searchPage + 2
+                        ) %}
+                        {% for page in range(min_page, max_page + 1) %}
+                            <li class="nhsuk-pagination__item {{ 'nhsuk-pagination__item--current' if page == searchPage else '' }}">
+                                <a class="nhsuk-pagination__link" href="?q={{ searchTerm | urlencode }}&page={{ page }}{{ categoriesQueryString | default('') }}" aria-label="Page {{ page }}" {{ 'aria-current="page"' if page == searchPage else '' }}>
+                                    {{ page }}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+
+                    {% if searchPage < searchMaxPages %}
+                        <a href="?q={{ searchTerm | urlencode }}&page={{ searchPage + 1 }}{{ categoriesQueryString | default('') }}" class="nhsuk-pagination__next" rel="next">
+                            <span class="nhsuk-pagination__title">
+                                Next<span class="nhsuk-u-visually-hidden">
+                                    page</span>
+                            </span>
+                            <svg class="nhsuk-icon nhsuk-icon--arrow-right" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 24 24" width="16" height="16" focusable="false" aria-hidden="true">
+                                <path d="m14.7 6.3 5 5c.2.2.3.4.3.7 0 .3-.1.5-.3.7l-5 5a1 1 0 0 1-1.4-1.4l3.3-3.3H5a1 1 0 0 1 0-2h11.6l-3.3-3.3a1 1 0 1 1 1.4-1.4Z"></path>
+                            </svg>
+                        </a>
+                    {% endif %}
+                </nav>
+            </div>
+        </div>
+    {% endblock %}
