@@ -2,8 +2,8 @@ import { Kysely, sql } from "kysely";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function down(db: Kysely<any>): Promise<void> {
- await dropView(db)
- await db
+  await dropView(db);
+  await db
     .withSchema("external")
     .schema.createView("aggregation_search")
     .materialized()
@@ -82,10 +82,10 @@ export async function down(db: Kysely<any>): Promise<void> {
 
   // Unique index lets the view be refreshed with REFRESH MATERIALIZED VIEW CONCURRENTLY
   await db.schema
-    .createIndex("aggregation_search_aggregation_name_manufacturer_id")
+    .createIndex("aggregation_search_aggregation_id")
     .on("external.aggregation_search")
     .unique()
-    .columns(["aggregation_name", "manufacturer_id"])
+    .column("aggregation_id")
     .execute();
 
   await db.schema
@@ -96,11 +96,10 @@ export async function down(db: Kysely<any>): Promise<void> {
     .execute();
 }
 
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
-    //Drop old view
- await dropView(db)
+  //Drop old view
+  await dropView(db);
   // One row per aggregation_id.
   // Fields that can differ between the products in a row are collected into
   // arrays, and the search_doc is built from every product in the row so any
@@ -135,7 +134,9 @@ export async function up(db: Kysely<any>): Promise<void> {
           "a.aggregation_name as aggregation_name",
         ])
         .select(sql<string>`min(a.aggregation_type)`.as("aggregation_type"))
-        .select(sql<string>`min(m.man_organisation_name)`.as("manufacturer_name"))
+        .select(
+          sql<string>`min(m.man_organisation_name)`.as("manufacturer_name"),
+        )
         .select(sql<string>`min(m.man_country)`.as("manufacturer_country"))
         .select(sql<number>`count(*)::integer`.as("product_count"))
         .select(arrayAgg("p.brand_trade_name").as("product_names"))
@@ -179,7 +180,7 @@ export async function up(db: Kysely<any>): Promise<void> {
 
   // Unique index lets the view be refreshed with REFRESH MATERIALIZED VIEW CONCURRENTLY
   await db.schema
-    .createIndex("aggregation_search_aggregation_name_manufacturer_id")
+    .createIndex("aggregation_search_aggregation_id")
     .on("external.aggregation_search")
     .unique()
     .column("aggregation_id")

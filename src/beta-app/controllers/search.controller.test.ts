@@ -67,27 +67,15 @@ describe("Search controller", () => {
     expect(response.text).toContain("of <strong>0</strong> results");
   });
 
-  it("GET /search-results matches aggregation names, brand/trade names and models", async () => {
-    // Lepton Series is the aggregation and brand/trade name, so it matches
-    // every device type it covers. L-Box and Lepton PFT are models, so they
-    // only match the device type they're under.
-    for (const [q, gmdnCodes] of [
-      ["Lepton", ["13680", "35242", "35282"]],
-      ["L-Box", ["35242"]],
-      ["PFT", ["35282"]],
-    ] as const) {
+  it("GET /search-results doesn't match aggregation names, brand/trade names or models", async () => {
+    // Lepton Series is an aggregation and brand/trade name, and L-Box and
+    // Lepton PFT are models, but only device type names are searched
+    for (const q of ["Lepton", "L-Box", "PFT"]) {
       const response = await request(app)
         .get(`/search-results?q=${encodeURIComponent(q)}`)
         .set("Cookie", cookies);
 
-      expect(response.text).toContain(
-        `of <strong>${String(gmdnCodes.length)}</strong> results`,
-      );
-      for (const gmdnCode of gmdnCodes) {
-        expect(response.text).toContain(
-          `href="/device-type/${gmdnCode}/supplier/30512?`,
-        );
-      }
+      expect(response.text).toContain("of <strong>0</strong> results");
     }
   });
 
@@ -104,9 +92,8 @@ describe("Search controller", () => {
     expect(response.text).not.toContain("No category");
   });
 
-  it("GET /search-results lists each of a supplier's aggregations of a device type as its own result", async () => {
-    // Bywater Respiratory's Lepton Series spans three device types, and only
-    // the spirometer matches. Its two spirometer registrations share a result.
+  it("GET /search-results lists a supplier of a device type once, with its number of devices", async () => {
+    // Bywater Respiratory makes a spirometer, which is its only result
     const response = await request(app)
       .get("/search-results?q=spirometer")
       .set("Cookie", cookies);
@@ -116,18 +103,19 @@ describe("Search controller", () => {
       'href="/device-type/13680/supplier/30512?q=spirometer"',
     );
     expect(response.text).toContain("Bywater Respiratory Ltd");
-    expect(response.text).toContain("Lepton Series");
+    expect(response.text).toMatch(/1\s+device\b/);
   });
 
   it("GET /search-results filters by GMDN category and keeps the filter on result links", async () => {
     // Heart rate monitor and Blood glucose/blood pressure monitoring system
     // both match "monitor", but only Heart rate monitor is in Electrodes/Leads.
-    // Aorta Solutions has 3 aggregations of it, so it's 3 results.
+    // Aorta Solutions has 3 aggregations of it, which share 1 result.
     const response = await request(app)
       .get("/search-results?q=monitor&[category]=CT141")
       .set("Cookie", cookies);
 
-    expect(response.text).toContain("of <strong>3</strong> results");
+    expect(response.text).toContain("of <strong>1</strong> results");
+    expect(response.text).toMatch(/3\s+devices\b/);
     expect(response.text).toContain(
       'href="/device-type/35198/supplier/13455?q=monitor&amp;[category]=CT141"',
     );
@@ -139,9 +127,9 @@ describe("Search controller", () => {
       .get("/search-results?q=monitor&[category]=CT141&[category]=CT1010")
       .set("Cookie", cookies);
 
-    // 3 Heart rate monitor aggregations from Aorta Solutions, and 1 Blood
-    // glucose/blood pressure monitoring system aggregation from each of 3 suppliers
-    expect(response.text).toContain("of <strong>6</strong> results");
+    // Heart rate monitor from Aorta Solutions, and Blood glucose/blood pressure
+    // monitoring system from each of 3 suppliers
+    expect(response.text).toContain("of <strong>4</strong> results");
   });
 
   it("GET /search-results with only No category selected excludes device types in a category", async () => {

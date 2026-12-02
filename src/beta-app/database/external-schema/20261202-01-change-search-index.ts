@@ -1,4 +1,4 @@
-import { Kysely, sql } from "kysely";
+import { Kysely } from "kysely";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function down(db: Kysely<any>): Promise<void> {
@@ -6,7 +6,7 @@ export async function down(db: Kysely<any>): Promise<void> {
     .withSchema("external")
     .dropIndex("aggregation_search_aggregation_id")
     .execute();
- await db.schema
+  await db.schema
     .createIndex("aggregation_search_aggregation_name_manufacturer_id")
     .on("external.aggregation_search")
     .unique()

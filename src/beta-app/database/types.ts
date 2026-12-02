@@ -154,7 +154,6 @@ export type AggregationSearch = Selectable<AggregationSearchTable>;
 export interface AggregationSearchTable {
   aggregationId: number;
   aggregationName: string;
-  manufacturerId: number;
   manufacturerName: null | string;
   manufacturerCountry: null | string;
   aggregationType: null | string;
