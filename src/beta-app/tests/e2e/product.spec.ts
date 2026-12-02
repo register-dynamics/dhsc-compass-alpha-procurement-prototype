@@ -34,7 +34,7 @@ test("user can search and access product details", async ({ page }) => {
   await page.getByRole("link", { exact: true, name: "GlucoSense" }).click();
 
   await expect(page).toHaveURL(
-    /\/device-type\/63088\/supplier\/55623\/product\/GlucoSense\?q=glucose$/,
+    /\/device-type\/63088\/supplier\/55623\/product\/2\?q=glucose$/,
   );
 
   const heading = page.getByRole("heading", { level: 1 });
