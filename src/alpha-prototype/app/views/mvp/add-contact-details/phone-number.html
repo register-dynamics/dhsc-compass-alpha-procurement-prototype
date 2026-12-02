@@ -1,0 +1,49 @@
+{#
+  Add contact details: phone number. Optional, so it can be left blank.
+#}
+
+{% extends "mvp/branded-device/_layout.html" %}
+
+{% from "back-link/macro.njk" import backLink %}
+{% from "button/macro.njk" import button %}
+{% from "input/macro.njk" import input %}
+
+{% set pageName = "What is your phone number? (optional)" %}
+{% set mainClasses = "nhsuk-main-wrapper--s" %}
+
+{% block beforeContent %}
+  {{ backLink({
+    href: "/mvp/add-contact-details/check-details" if change else "/mvp/add-contact-details/job-title",
+    text: "Back"
+  }) }}
+{% endblock %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <form action="/mvp/add-contact-details/phone-number" method="post" novalidate>
+
+      {{ input({
+        label: {
+          html: '<span class="nhsuk-caption-l">' + device.name + '</span>' + pageName,
+          size: "l",
+          isPageHeading: true
+        },
+        id: "phone-number",
+        name: "mvpContactPhone",
+        value: data.mvpContactPhone,
+        type: "tel",
+        autocomplete: "tel",
+        classes: "nhsuk-input--width-20"
+      }) }}
+
+      {{ button({ text: "Continue" }) }}
+
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}

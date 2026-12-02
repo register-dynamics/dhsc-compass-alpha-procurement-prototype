@@ -1,0 +1,59 @@
+{#
+  Add contact details: job title. The user adds their own contact details
+  to a branded device. Pared down from add-contact-details/ to 1 person.
+  Comes after confirming name, email and trust (confirm.html).
+#}
+
+{% extends "mvp/branded-device/_layout.html" %}
+
+{% from "back-link/macro.njk" import backLink %}
+{% from "button/macro.njk" import button %}
+{% from "error-summary/macro.njk" import errorSummary %}
+{% from "input/macro.njk" import input %}
+
+{% set pageName = "What is your job title?" %}
+{% set mainClasses = "nhsuk-main-wrapper--s" %}
+
+{% block beforeContent %}
+  {{ backLink({
+    href: "/mvp/add-contact-details/check-details" if change else "/mvp/add-contact-details/confirm-trust",
+    text: "Back"
+  }) }}
+{% endblock %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    {% if errors %}
+      {{ errorSummary({
+        titleText: "There is a problem",
+        errorList: [ { text: errors.jobTitle, href: "#job-title" } ]
+      }) }}
+    {% endif %}
+
+    <form action="/mvp/add-contact-details/job-title{{ '?change=true' if change }}" method="post" novalidate>
+
+      {{ input({
+        label: {
+          html: '<span class="nhsuk-caption-l">' + device.name + '</span>' + pageName,
+          size: "l",
+          isPageHeading: true
+        },
+        id: "job-title",
+        name: "mvpContactJobTitle",
+        value: data.mvpContactJobTitle,
+        autocomplete: "organization-title",
+        spellcheck: false,
+        errorMessage: { text: errors.jobTitle } if errors
+      }) }}
+
+      {{ button({ text: "Continue" }) }}
+
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}
