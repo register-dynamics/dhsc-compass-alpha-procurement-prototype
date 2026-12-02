@@ -1,0 +1,122 @@
+{#
+  Add contact details 1.1: starting page. A copy of
+  mvp/branded-device/index.html, left as it is. Static mockup: every link
+  goes to "#" except the button, which starts the flow, and "View trusts"
+  in the left card (trusts-with-experience.html).
+
+  Once the user has added themselves (opt2ContactAdded, set in routes.js),
+  the counts include their trust and them: Manchester is not one of the 3
+  trusts listed, so trusts and people both go up by 1. After removing
+  themselves (remove.html) they land here with a one-off success banner.
+#}
+
+{% extends "mvp/branded-device/_layout.html" %}
+
+{% from "summary-list/macro.njk" import summaryList %}
+{% from "button/macro.njk" import button %}
+{% from "card/macro.njk" import card %}
+{% from "notification-banner/macro.njk" import notificationBanner %}
+
+{% set brand = "InsuFlow Pro" %}
+{% set supplier = "ArcTech Ltd" %}
+{% set deviceType = "Ambulatory insulin infusion pump reservoir" %}
+{% set pageName = brand + " by " + supplier %}
+{% set mainClasses = "nhsuk-main-wrapper--s" %}
+{% set added = data.opt2ContactAdded %}
+{% set trustCount = 4 if added else 3 %}
+{% set peopleCount = 4 if added else 3 %}
+
+{% set trail = [
+    { href: "#", text: "Search and browse" },
+    { href: "#", text: "Device function" },
+    { href: "#", text: deviceType }
+  ] %}
+
+{% block beforeContent %}
+
+{{ breadcrumb({ items: trail }) }}
+
+{% endblock %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    {% if contactRemoved %}
+      {{ notificationBanner({
+        variant: "success",
+        html: '<p class="nhsuk-notification-banner__heading">You have been removed as a contact for ' + brand + '</p>'
+      }) }}
+    {% endif %}
+
+    <h1 class="nhsuk-heading-l nhsuk-u-margin-bottom-4">
+      <span class="nhsuk-caption-l">{{ supplier }}</span>
+      {{ brand }}
+    </h1>
+
+    {{ summaryList({
+      rows: [
+        { key: { text: "Device type" }, value: { html: '<a href="#">' + deviceType + '</a>' } },
+        { key: { text: "Supplier" }, value: { html: '<a href="#">' + supplier + '</a>' } }
+      ]
+    }) }}
+
+    <p><a href="#">View specifications and costs</a></p>
+
+  </div>
+</div>
+
+<h2 class="nhsuk-heading-m nhsuk-u-margin-top-5">Available trust data</h2>
+
+<ul class="nhsuk-grid-row nhsuk-card-group">
+  <li class="nhsuk-grid-column-one-half nhsuk-card-group__item">
+    {% call card({
+      heading: trustCount + " trusts with " + brand + " experience",
+      headingLevel: 3,
+      headingClasses: "nhsuk-heading-s"
+    }) %}
+      {{ summaryList({
+        rows: [
+          { key: { text: "People to contact" }, value: { text: peopleCount | string } },
+          { key: { text: "Procurement contracts" }, value: { text: "2" } },
+          { key: { text: "Other documents" }, value: { html: '<ul class="nhsuk-list nhsuk-u-margin-bottom-0"><li>2 evaluations</li><li>1 business case</li></ul>' }, classes: "nhsuk-summary-list__row--no-border" }
+        ]
+      }) }}
+      <p><a href="/mvp/add-contact-details-2/trusts-with-experience">View trusts</a></p>
+      {{ button({
+        text: "Add me as a contact for this device",
+        href: "/mvp/add-contact-details-2",
+        classes: "nhsuk-button--secondary app-button--small nhsuk-u-margin-bottom-0"
+      }) }}
+    {% endcall %}
+  </li>
+  <li class="nhsuk-grid-column-one-half nhsuk-card-group__item">
+    {% call card({
+      heading: "4 trusts have ArcTech experience with devices in the same or related categories",
+      headingLevel: 3,
+      headingClasses: "nhsuk-heading-s"
+    }) %}
+      {{ summaryList({
+        rows: [
+         { key: { text: "People to contact" }, value: { text: "3" } },
+          { key: { text: "Procurement contracts" }, value: { text: "5" }, classes: "nhsuk-summary-list__row--no-border" }
+        ]
+      }) }}
+      <p class="nhsuk-u-margin-bottom-0"><a href="#">View trusts</a></p>
+    {% endcall %}
+  </li>
+</ul>
+
+
+<div class="nhsuk-grid-row nhsuk-u-margin-top-5">
+    <p class="nhsuk-u-margin-bottom-2">You can contact our team if you:</p>
+    <ul>
+      <li>have a question or need help using the site</li>
+      <li>disagree with information you find on these pages</li>
+      <li>would like us to update something or make a change</li>
+    </ul>
+    <p>Email <a href="#">CompassHelp@dhsc.gov.uk</a></p>
+</div>
+
+{% endblock %}

@@ -4,6 +4,7 @@
 {% from "includes/trust-data-card.njk" import trust_data_card %}
 {% from "summary-list/macro.njk" import summaryList %}
 {% from "tables/macro.njk" import table %}
+{% from "includes/support-card.njk" import supportCard %}
 
 {% set pageName = gmdnTerm + " by " + supplier.manOrganisationName %}
 
@@ -27,7 +28,16 @@
       {{ gmdnTerm }}
     </h1>
 
+      {% if deviceTypePath %}
+      {% set deviceTypeValue = { html: '<a href="' ~ deviceTypePath ~ '">' ~ (gmdnTerm | escape) ~ '</a>' } %}
+    {% else %}
+      {% set deviceTypeValue = { text: gmdnTerm } %}
+    {% endif %}
+
     {{ summaryList({
+      rows: [
+        { key: { text: "Device type" }, value: deviceTypeValue }
+      ]
     }) }}
 
     {% set deviceRows = [] %}
@@ -74,5 +84,7 @@
     }) }}
   </li>
 </ul>
+
+{{ supportCard() }}
 
 {% endblock %}

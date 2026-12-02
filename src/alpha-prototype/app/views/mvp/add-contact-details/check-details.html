@@ -1,0 +1,71 @@
+{#
+  Add contact details, check answers (Patterns/check-answers.md). Every
+  detail was asked or confirmed, so each has a Change link.
+#}
+
+{% extends "mvp/branded-device/_layout.html" %}
+
+{% from "back-link/macro.njk" import backLink %}
+{% from "button/macro.njk" import button %}
+{% from "summary-list/macro.njk" import summaryList %}
+
+{% set pageName = "Check your contact details" %}
+{% set mainClasses = "nhsuk-main-wrapper--s" %}
+
+{% block beforeContent %}
+  {{ backLink({
+    href: "/mvp/add-contact-details/phone-number",
+    text: "Back"
+  }) }}
+{% endblock %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <h1 class="nhsuk-heading-l">
+      <span class="nhsuk-caption-l">{{ device.name }}</span>
+      {{ pageName }}
+    </h1>
+
+    {{ summaryList({
+      rows: [
+        {
+          key: { text: "Name" },
+          value: { text: contactDetails.name },
+          actions: { items: [ { href: "/mvp/add-contact-details/confirm-name?change=true", text: "Change", visuallyHiddenText: "name" } ] }
+        },
+        {
+          key: { text: "Job title" },
+          value: { text: data.mvpContactJobTitle },
+          actions: { items: [ { href: "/mvp/add-contact-details/job-title?change=true", text: "Change", visuallyHiddenText: "job title" } ] }
+        },
+        {
+          key: { text: "Email" },
+          value: { text: contactDetails.email },
+          actions: { items: [ { href: "/mvp/add-contact-details/confirm-email?change=true", text: "Change", visuallyHiddenText: "email" } ] }
+        },
+        {
+          key: { text: "Phone number" },
+          value: { text: data.mvpContactPhone or "Not provided" },
+          actions: { items: [ { href: "/mvp/add-contact-details/phone-number?change=true", text: "Change", visuallyHiddenText: "phone number" } ] }
+        },
+        {
+          key: { text: "Trust" },
+          value: { text: contactDetails.trust },
+          actions: { items: [ { href: "/mvp/add-contact-details/confirm-trust?change=true", text: "Change", visuallyHiddenText: "trust" } ] }
+        }
+      ]
+    }) }}
+
+    <p>This information will only be visible to users in the NHS.</p>
+
+    <form action="/mvp/add-contact-details/check-details" method="post" novalidate>
+      {{ button({ text: "Confirm and add contact details" }) }}
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}

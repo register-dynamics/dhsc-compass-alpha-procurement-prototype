@@ -118,6 +118,9 @@ router.use('/branded-device', require('./views/branded-device/routes'))
 router.use('/mvp/branded-device', require('./views/mvp/branded-device/routes'))
 router.use('/mvp/supplier-device-type', require('./views/mvp/supplier-device-type/routes'))
 router.use('/mvp/device-type', require('./views/mvp/device-type/routes'))
+router.use('/mvp/search-sketch', require('./views/mvp/search-sketch/routes'))
+router.use('/mvp/add-contact-details', require('./views/mvp/add-contact-details/routes'))
+router.use('/mvp/add-contact-details-2', require('./views/mvp/add-contact-details-2/routes'))
 
 
 
