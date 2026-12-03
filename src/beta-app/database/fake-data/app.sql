@@ -2,8 +2,8 @@ TRUNCATE TABLE "app"."evidence_type" CASCADE;
 -- NOTICE:  truncate cascades to table "evidence"
 -- NOTICE:  truncate cascades to table "documents"
 -- NOTICE:  truncate cascades to table "evidence_contacts"
--- NOTICE:  truncate cascades to table "product_evidence"
--- NOTICE:  truncate cascades to table "product_evidence_useful"
+-- NOTICE:  truncate cascades to table "aggregation_evidence"
+-- NOTICE:  truncate cascades to table "aggregation_evidence_useful"
 
 TRUNCATE TABLE "app"."document_type" CASCADE;
 -- NOTICE:  truncate cascades to table "documents"
@@ -15,14 +15,14 @@ TRUNCATE TABLE "app"."org_type" CASCADE;
 -- NOTICE:  truncate cascades to table "documents"
 -- NOTICE:  truncate cascades to table "evidence"
 -- NOTICE:  truncate cascades to table "evidence_contacts"
--- NOTICE:  truncate cascades to table "product_evidence"
+-- NOTICE:  truncate cascades to table "aggregation_evidence"
 -- NOTICE:  truncate cascades to table "product_documents_useful"
 
 TRUNCATE TABLE "app"."org_category" CASCADE;
 -- NOTICE:  truncate cascades to table "organisations"
 -- NOTICE:  truncate cascades to table "documents"
 -- NOTICE:  truncate cascades to table "evidence_contacts"
--- NOTICE:  truncate cascades to table "product_evidence"
+-- NOTICE:  truncate cascades to table "aggregation_evidence"
 -- NOTICE:  truncate cascades to table "product_documents_useful"
 
 TRUNCATE TABLE "app"."contacts" CASCADE;
@@ -117,7 +117,13 @@ INSERT INTO "app"."evidence_contacts" ("evidence_id","contact_id","discuss_imple
  (4321,10,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE);
 
 
-INSERT INTO "app"."product_evidence" ("aggregation_id","evidence_id") VALUES
+-- Evidence on branded devices. The supplier and device type come from the
+-- aggregation, so external.sql has to be loaded first.
+INSERT INTO "app"."aggregation_evidence" ("aggregation_id","evidence_id","manufacturer_id","gmdn_code")
+SELECT l.aggregation_id, l.evidence_id, a.manufacturer_id, dt.gmdn_code
+FROM "external"."aggregation" a
+INNER JOIN "external"."device_type" dt ON dt.device_id = a.device_id
+INNER JOIN (VALUES
  (7,4567), -- Heart Pro
  (9,4567), -- Pacemaker
  (13,4567), -- Heart Rate Monitor
@@ -146,7 +152,8 @@ INSERT INTO "app"."product_evidence" ("aggregation_id","evidence_id") VALUES
  (7,9123), -- Heart Pro
  (7,13456), -- Heart Pro
  (7,4321), -- Heart Pro
- (15,9123); -- Aorta BP Monitor
+ (15,9123) -- Aorta BP Monitor
+) AS l (aggregation_id, evidence_id) ON l.aggregation_id = a.aggregation_id;
  
 
 -- Seed user for beta app login

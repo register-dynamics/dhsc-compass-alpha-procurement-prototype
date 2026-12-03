@@ -400,13 +400,22 @@ describe("Product controller", () => {
       execute: vi.fn().mockResolvedValue(undefined),
       values: vi.fn().mockReturnThis(),
     };
+    const linkQuery = {
+      executeTakeFirst: vi
+        .fn()
+        .mockResolvedValue({ aggregationEvidenceId: 78 }),
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+    };
     const countQuery = {
       execute: vi.fn().mockResolvedValue([{ count: 4 }]),
       select: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
     };
     insertIntoMock.mockReturnValue(insertQuery);
-    selectFromMock.mockReturnValue(countQuery);
+    selectFromMock
+      .mockReturnValueOnce(linkQuery)
+      .mockReturnValueOnce(countQuery);
     countMock.mockReturnValue({ as: vi.fn().mockReturnValue("count") });
 
     const status = vi.fn().mockReturnThis();
@@ -419,13 +428,23 @@ describe("Product controller", () => {
       { send, status } as unknown as Response,
     );
 
-    expect(insertIntoMock).toHaveBeenCalledWith("product_evidence_useful");
-    expect(insertQuery.values).toHaveBeenCalledWith(
-      expect.objectContaining({
-        aggregationId: 21,
-        evidenceId: 12,
-        userId: 56,
-      }),
+    expect(selectFromMock).toHaveBeenNthCalledWith(1, "aggregation_evidence");
+    expect(linkQuery.where).toHaveBeenNthCalledWith(
+      1,
+      "aggregationId",
+      "=",
+      21,
+    );
+    expect(linkQuery.where).toHaveBeenNthCalledWith(2, "evidenceId", "=", 12);
+    expect(insertIntoMock).toHaveBeenCalledWith("aggregation_evidence_useful");
+    expect(insertQuery.values).toHaveBeenCalledWith({
+      aggregationEvidenceId: 78,
+      userId: 56,
+    });
+    expect(countQuery.where).toHaveBeenCalledWith(
+      "aggregationEvidenceId",
+      "=",
+      78,
     );
     expect(status).toHaveBeenCalledWith(200);
     expect(send).toHaveBeenCalledWith({ count: 4 });
@@ -436,13 +455,22 @@ describe("Product controller", () => {
       execute: vi.fn().mockResolvedValue(undefined),
       where: vi.fn().mockReturnThis(),
     };
+    const linkQuery = {
+      executeTakeFirst: vi
+        .fn()
+        .mockResolvedValue({ aggregationEvidenceId: 78 }),
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+    };
     const countQuery = {
       execute: vi.fn().mockResolvedValue([{ count: 2 }]),
       select: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
     };
     deleteFromMock.mockReturnValue(deleteQuery);
-    selectFromMock.mockReturnValue(countQuery);
+    selectFromMock
+      .mockReturnValueOnce(linkQuery)
+      .mockReturnValueOnce(countQuery);
     countMock.mockReturnValue({ as: vi.fn().mockReturnValue("count") });
 
     const status = vi.fn().mockReturnThis();
@@ -455,17 +483,44 @@ describe("Product controller", () => {
       { send, status } as unknown as Response,
     );
 
-    expect(deleteFromMock).toHaveBeenCalledWith("product_evidence_useful");
-    expect(deleteQuery.where).toHaveBeenNthCalledWith(1, "evidenceId", "=", 12);
-    expect(deleteQuery.where).toHaveBeenNthCalledWith(
-      2,
+    expect(linkQuery.where).toHaveBeenNthCalledWith(
+      1,
       "aggregationId",
       "=",
       21,
     );
-    expect(deleteQuery.where).toHaveBeenNthCalledWith(3, "userId", "=", 56);
+    expect(linkQuery.where).toHaveBeenNthCalledWith(2, "evidenceId", "=", 12);
+    expect(deleteFromMock).toHaveBeenCalledWith("aggregation_evidence_useful");
+    expect(deleteQuery.where).toHaveBeenNthCalledWith(
+      1,
+      "aggregationEvidenceId",
+      "=",
+      78,
+    );
+    expect(deleteQuery.where).toHaveBeenNthCalledWith(2, "userId", "=", 56);
     expect(status).toHaveBeenCalledWith(200);
     expect(send).toHaveBeenCalledWith({ count: 2 });
+  });
+
+  it("GET /product/mark-useful should return 404 if the evidence isn't linked to the device", async () => {
+    selectFromMock.mockReturnValueOnce({
+      executeTakeFirst: vi.fn().mockResolvedValue(undefined),
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+    });
+
+    const status = vi.fn().mockReturnThis();
+    const send = vi.fn();
+    await postMarkUseful(
+      {
+        body: { aggregationId: 21, evidenceId: 12 },
+        user: { id: 56 },
+      } as unknown as Request,
+      { send, status } as unknown as Response,
+    );
+
+    expect(status).toHaveBeenCalledWith(404);
+    expect(insertIntoMock).not.toHaveBeenCalled();
   });
 
   it("GET /product/mark-useful should return 400 if the aggregation ID is missing", async () => {

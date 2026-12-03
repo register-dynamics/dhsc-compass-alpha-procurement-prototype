@@ -1,3 +1,5 @@
+import { NotNull } from "kysely";
+
 import { db } from "../database/client.js";
 import { Manufacturer } from "../database/types.js";
 
@@ -23,7 +25,7 @@ export interface SupplierForDeviceType {
 // deviceTypeId is a GMDN code
 //
 // Trusts with available data are found via
-// device_type -> products -> aggregation_id -> app.product_evidence
+// device_type -> products -> aggregation_id -> app.aggregation_evidence
 //   -> app.evidence.
 // The tables live in different schemas, so this is two queries merged here.
 export const getSuppliersForDeviceType = async (
@@ -77,10 +79,11 @@ export const getSuppliersForDeviceType = async (
   if (allAggregationIds.length > 0) {
     const evidenceRows = await db
       .withSchema("app")
-      .selectFrom("product_evidence as pe")
-      .innerJoin("evidence as e", "e.evidenceId", "pe.evidenceId")
-      .select(["pe.aggregationId", "e.organisationId"])
-      .where("pe.aggregationId", "in", allAggregationIds)
+      .selectFrom("aggregation_evidence as ae")
+      .innerJoin("evidence as e", "e.evidenceId", "ae.evidenceId")
+      .select(["ae.aggregationId", "e.organisationId"])
+      .where("ae.aggregationId", "in", allAggregationIds)
+      .$narrowType<{ aggregationId: NotNull }>()
       .execute();
 
     for (const row of evidenceRows) {
@@ -139,18 +142,18 @@ export const getDevicesForSupplierAndDeviceType = async (
 
   const trustCountRows = await db
     .withSchema("app")
-    .selectFrom("product_evidence as pe")
-    .innerJoin("evidence as e", "e.evidenceId", "pe.evidenceId")
+    .selectFrom("aggregation_evidence as ae")
+    .innerJoin("evidence as e", "e.evidenceId", "ae.evidenceId")
     .select((eb) => [
-      "pe.aggregationId",
+      "ae.aggregationId",
       eb.fn.count<string>("e.organisationId").distinct().as("trustCount"),
     ])
     .where(
-      "pe.aggregationId",
+      "ae.aggregationId",
       "in",
       aggregations.map((a) => a.aggregationId),
     )
-    .groupBy("pe.aggregationId")
+    .groupBy("ae.aggregationId")
     .execute();
 
   const trustCounts = new Map(

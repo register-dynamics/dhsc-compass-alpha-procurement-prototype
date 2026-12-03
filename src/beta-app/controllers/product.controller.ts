@@ -235,6 +235,35 @@ export const renderProductInCategory = async (req: Request, res: Response) => {
   }
 };
 
+// Useful marks are on the link between evidence and a branded device, which
+// the page identifies by aggregation and evidence
+const getAggregationEvidenceId = async (
+  aggregationId: number,
+  evidenceId: number,
+) => {
+  const link = await db
+    .withSchema("app")
+    .selectFrom("aggregation_evidence")
+    .select("aggregationEvidenceId")
+    .where("aggregationId", "=", aggregationId)
+    .where("evidenceId", "=", evidenceId)
+    .executeTakeFirst();
+
+  return link?.aggregationEvidenceId;
+};
+
+const countUsefulMarks = async (aggregationEvidenceId: number) => {
+  const countUseful = await db
+    .withSchema("app")
+    .selectFrom("aggregation_evidence_useful")
+    .select(db.fn.count<string>("userId").as("count"))
+    .where("aggregationEvidenceId", "=", aggregationEvidenceId)
+    .execute();
+
+  // Postgres returns count() as a bigint, which pg gives as a string
+  return Number(countUseful[0].count);
+};
+
 export const postMarkUseful = async (req: Request, res: Response) => {
   const result = postMarkUsefulSchema.safeParse(req.body);
 
@@ -253,26 +282,22 @@ export const postMarkUseful = async (req: Request, res: Response) => {
   }
 
   try {
+    const aggregationEvidenceId = await getAggregationEvidenceId(
+      aggregationId,
+      evidenceId,
+    );
+
+    if (aggregationEvidenceId === undefined) {
+      return res.status(404).send("Evidence not found for this device");
+    }
+
     await db
       .withSchema("app")
-      .insertInto("product_evidence_useful")
-      .values({
-        aggregationId,
-        evidenceId: evidenceId,
-        userId,
-      })
+      .insertInto("aggregation_evidence_useful")
+      .values({ aggregationEvidenceId, userId })
       .execute();
 
-    const countUseful = await db
-      .withSchema("app")
-      .selectFrom("product_evidence_useful")
-      .select(db.fn.count<string>("evidenceId").as("count"))
-      .where("evidenceId", "=", evidenceId)
-      .where("aggregationId", "=", aggregationId)
-      .execute();
-
-    // Postgres returns count() as a bigint, which pg gives as a string
-    const count = Number(countUseful[0].count);
+    const count = await countUsefulMarks(aggregationEvidenceId);
 
     res.status(200).send({ count: count });
   } catch (error) {
@@ -300,24 +325,23 @@ export const postUnmarkUseful = async (req: Request, res: Response) => {
   }
 
   try {
+    const aggregationEvidenceId = await getAggregationEvidenceId(
+      aggregationId,
+      evidenceId,
+    );
+
+    if (aggregationEvidenceId === undefined) {
+      return res.status(404).send("Evidence not found for this device");
+    }
+
     await db
       .withSchema("app")
-      .deleteFrom("product_evidence_useful")
-      .where("evidenceId", "=", evidenceId)
-      .where("aggregationId", "=", aggregationId)
+      .deleteFrom("aggregation_evidence_useful")
+      .where("aggregationEvidenceId", "=", aggregationEvidenceId)
       .where("userId", "=", userId)
       .execute();
 
-    const countUseful = await db
-      .withSchema("app")
-      .selectFrom("product_evidence_useful")
-      .select(db.fn.count<string>("evidenceId").as("count"))
-      .where("aggregationId", "=", aggregationId)
-      .where("evidenceId", "=", evidenceId)
-      .execute();
-
-    // Postgres returns count() as a bigint, which pg gives as a string
-    const count = Number(countUseful[0].count);
+    const count = await countUsefulMarks(aggregationEvidenceId);
 
     res.status(200).send({ count: count });
   } catch (error) {

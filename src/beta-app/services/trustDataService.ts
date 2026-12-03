@@ -359,8 +359,8 @@ const getEvidenceRows = async (aggregations: number[]) => {
 
   return await db
     .withSchema("app")
-    .selectFrom("product_evidence as pe")
-    .innerJoin("evidence as e", "e.evidenceId", "pe.evidenceId")
+    .selectFrom("aggregation_evidence as ae")
+    .innerJoin("evidence as e", "e.evidenceId", "ae.evidenceId")
     .innerJoin("organisations as o", "o.organisationId", "e.organisationId")
     .select([
       "e.evidenceId",
@@ -371,7 +371,7 @@ const getEvidenceRows = async (aggregations: number[]) => {
     .distinct()
     // A device type can have thousands of aggregations, so they're passed as
     // 1 array parameter rather than a parameter each
-    .where(sql<boolean>`pe.aggregation_id = ANY(${aggregations}::integer[])`)
+    .where(sql<boolean>`ae.aggregation_id = ANY(${aggregations}::integer[])`)
     .execute();
 };
 
