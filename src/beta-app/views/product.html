@@ -3,7 +3,6 @@
 {% from "breadcrumb/macro.njk" import breadcrumb %}
 {% from "includes/trust-data-card.njk" import trust_data_card %}
 {% from "summary-list/macro.njk" import summaryList %}
-{% from "button/macro.njk" import button %}
 {% from "includes/support-card.njk" import supportCard %}
 
 {% set pageName = productAggregation.aggregationName + " by " + productAggregation.supplierName %}
@@ -54,11 +53,6 @@
                 href: trustsHref,
                 headingClasses: "nhsuk-heading-m"
             }) }}
-            {# {{ button({
-                text: "Add your trust's experience",
-                href: "/product/" + product.productId + "/add-evidence",
-                classes: "nhsuk-button--secondary app-button--small nhsuk-u-margin-bottom-0"
-            }) }} #}
         </li>
         <li class="nhsuk-grid-column-one-half nhsuk-card-group__item">
             {{ trust_data_card({
