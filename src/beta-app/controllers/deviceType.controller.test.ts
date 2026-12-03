@@ -12,6 +12,7 @@ describe("Device type controller", () => {
   let cookies: string;
 
   const get = (path: string) => request(app).get(path).set("Cookie", cookies);
+  const post = (path: string) => request(app).post(path).set("Cookie", cookies);
 
   const supplierPath = async () => {
     const response = await get(deviceTypePath);
@@ -161,7 +162,9 @@ describe("Device type controller", () => {
 
       expect(cardHeadings(response.text)).toEqual([
         "7 trusts have Aorta Solutions Heart rate monitor experience",
-        "4 trusts have experience with Aorta Solutions devices in the same or related categories",
+        // Guy's has evidence for Aorta Solutions' BP monitoring systems as a
+        // whole, a related term
+        "5 trusts have experience with Aorta Solutions devices in the same or related categories",
       ]);
     });
 
@@ -747,6 +750,140 @@ describe("Device type controller", () => {
         expect(response.text).toContain(
           "1 trust has experience with Lepton Series",
         );
+      },
+    );
+  });
+
+  // The seed user is at Barts, and a contact on Heart Pro and on Praxis &
+  // Co's total knees as a whole
+  describe("add contact pages", () => {
+    const aortaPath = `${deviceTypePath}/supplier/13455`;
+    const pacemakerPath = `${aortaPath}/product/9`;
+    const heartProPath = `${aortaPath}/product/7`;
+    const praxisSearchPath = "/device-type/33665/supplier/91326";
+
+    it("GET a product's add contact page shows the user's details", async () => {
+      const response = await get(`${pacemakerPath}/add-contact`);
+
+      expect(response.status).toBe(200);
+      expect(response.text).toContain(
+        "Add yourself as a contact for Pacemaker",
+      );
+      expect(response.text).toContain("Johnny Test");
+      expect(response.text).toContain("test@example.com");
+      expect(response.text).toContain("Barts Health NHS Trust");
+      expect(response.text).toContain(`action="${pacemakerPath}/add-contact"`);
+      expect(response.text).toContain(`href="${pacemakerPath}"`);
+    });
+
+    it("GET a product's add contact page from search keeps the search", async () => {
+      const searchPath = "/device-type/35198/supplier/13455/product/9";
+      const response = await get(`${searchPath}/add-contact?q=heart`);
+
+      expect(response.status).toBe(200);
+      expect(response.text).toContain(
+        `action="${searchPath}/add-contact?q=heart"`,
+      );
+      expect(response.text).toContain(`href="${searchPath}?q=heart"`);
+    });
+
+    it("GET a supplier's add contact page names its devices of the type", async () => {
+      const response = await get(`${aortaPath}/add-contact`);
+
+      expect(response.status).toBe(200);
+      expect(response.text).toContain(
+        "Add yourself as a contact for Heart rate monitor by Aorta Solutions",
+      );
+      expect(response.text).toContain(`action="${aortaPath}/add-contact"`);
+    });
+
+    // From search, so the search is kept
+    it.each([
+      ["a product", "/device-type/35198/supplier/13455/product/7"],
+      ["a supplier", praxisSearchPath],
+    ])(
+      "GET %s's add contact page sends a user who's already a contact back",
+      async (_, path) => {
+        const response = await get(`${path}/add-contact?q=x`);
+
+        expect(response.status).toBe(302);
+        expect(response.headers.location).toBe(`${path}?q=x`);
+      },
+    );
+
+    it("POST a product's add contact page changes nothing for a user who's already a contact", async () => {
+      const response = await post(`${heartProPath}/add-contact`);
+
+      expect(response.status).toBe(302);
+      expect(response.headers.location).toBe(heartProPath);
+    });
+
+    it.each([
+      ["a product", pacemakerPath],
+      ["a supplier", aortaPath],
+    ])(
+      "GET %s's done page sends a user who isn't a contact back",
+      async (_, path) => {
+        const response = await get(`${path}/add-contact/done`);
+
+        expect(response.status).toBe(302);
+        expect(response.headers.location).toBe(path);
+      },
+    );
+
+    it("GET a product's done page links to the user's contact details", async () => {
+      const response = await get(`${heartProPath}/add-contact/done`);
+
+      expect(response.status).toBe(200);
+      expect(response.text).toContain("Your details now appear on Heart Pro");
+      expect(response.text).toContain(`href="${heartProPath}/trust/3"`);
+    });
+
+    it("GET a supplier's done page links back to it", async () => {
+      const response = await get(`${praxisSearchPath}/add-contact/done`);
+
+      expect(response.status).toBe(200);
+      expect(response.text).toContain(
+        "Your details now appear on Cruciate-retaining total knee prosthesis by Praxis &amp; Co",
+      );
+      expect(response.text).toContain(`href="${praxisSearchPath}"`);
+    });
+
+    it.each([
+      ["a product the supplier doesn't make", `${aortaPath}/product/2`],
+      ["an unknown supplier", `${deviceTypePath}/supplier/999999`],
+      [
+        "a category it isn't in",
+        "/category/10027/device-type/35198/supplier/13455",
+      ],
+    ])("returns 404 for %s", async (_, path) => {
+      expect((await get(`${path}/add-contact`)).status).toBe(404);
+      expect((await post(`${path}/add-contact`)).status).toBe(404);
+      expect((await get(`${path}/add-contact/done`)).status).toBe(404);
+    });
+
+    // Adding a contact is tested in the evidence service, in transactions
+    // that are rolled back. Doing it here would commit it to the database
+    // other test files are reading at the same time.
+    it("POST a supplier's add contact page changes nothing for a user who's already a contact", async () => {
+      const response = await post(`${praxisSearchPath}/add-contact`);
+
+      expect(response.status).toBe(302);
+      expect(response.headers.location).toBe(praxisSearchPath);
+    });
+
+    it.each([
+      ["isn't", aortaPath, true],
+      ["is already", praxisSearchPath, false],
+    ])(
+      "GET a supplier's page for a user who %s a contact",
+      async (_, path, showsButton) => {
+        const response = await get(path);
+
+        expect(response.status).toBe(200);
+        expect(
+          response.text.includes("Add me as a contact for this device"),
+        ).toBe(showsButton);
       },
     );
   });

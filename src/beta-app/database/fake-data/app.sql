@@ -2,8 +2,8 @@ TRUNCATE TABLE "app"."evidence_type" CASCADE;
 -- NOTICE:  truncate cascades to table "evidence"
 -- NOTICE:  truncate cascades to table "documents"
 -- NOTICE:  truncate cascades to table "evidence_contacts"
--- NOTICE:  truncate cascades to table "product_evidence"
--- NOTICE:  truncate cascades to table "product_evidence_useful"
+-- NOTICE:  truncate cascades to table "aggregation_evidence"
+-- NOTICE:  truncate cascades to table "aggregation_evidence_useful"
 
 TRUNCATE TABLE "app"."document_type" CASCADE;
 -- NOTICE:  truncate cascades to table "documents"
@@ -15,14 +15,14 @@ TRUNCATE TABLE "app"."org_type" CASCADE;
 -- NOTICE:  truncate cascades to table "documents"
 -- NOTICE:  truncate cascades to table "evidence"
 -- NOTICE:  truncate cascades to table "evidence_contacts"
--- NOTICE:  truncate cascades to table "product_evidence"
+-- NOTICE:  truncate cascades to table "aggregation_evidence"
 -- NOTICE:  truncate cascades to table "product_documents_useful"
 
 TRUNCATE TABLE "app"."org_category" CASCADE;
 -- NOTICE:  truncate cascades to table "organisations"
 -- NOTICE:  truncate cascades to table "documents"
 -- NOTICE:  truncate cascades to table "evidence_contacts"
--- NOTICE:  truncate cascades to table "product_evidence"
+-- NOTICE:  truncate cascades to table "aggregation_evidence"
 -- NOTICE:  truncate cascades to table "product_documents_useful"
 
 TRUNCATE TABLE "app"."contacts" CASCADE;
@@ -117,7 +117,13 @@ INSERT INTO "app"."evidence_contacts" ("evidence_id","contact_id","discuss_imple
  (4321,10,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE);
 
 
-INSERT INTO "app"."product_evidence" ("aggregation_id","evidence_id") VALUES
+-- Evidence on branded devices. The supplier and device type come from the
+-- aggregation, so external.sql has to be loaded first.
+INSERT INTO "app"."aggregation_evidence" ("aggregation_id","evidence_id","manufacturer_id","gmdn_code")
+SELECT l.aggregation_id, l.evidence_id, a.manufacturer_id, dt.gmdn_code
+FROM "external"."aggregation" a
+INNER JOIN "external"."device_type" dt ON dt.device_id = a.device_id
+INNER JOIN (VALUES
  (7,4567), -- Heart Pro
  (9,4567), -- Pacemaker
  (13,4567), -- Heart Rate Monitor
@@ -146,7 +152,24 @@ INSERT INTO "app"."product_evidence" ("aggregation_id","evidence_id") VALUES
  (7,9123), -- Heart Pro
  (7,13456), -- Heart Pro
  (7,4321), -- Heart Pro
- (15,9123); -- Aorta BP Monitor
+ (15,9123) -- Aorta BP Monitor
+) AS l (aggregation_id, evidence_id) ON l.aggregation_id = a.aggregation_id;
+
+-- Evidence at Supplier + Device Type level, for Aorta Solutions' blood
+-- glucose/blood pressure monitoring systems as a whole. Heart rate monitors
+-- are a related device type, so it's also on the related cards for Aorta
+-- Solutions' heart rate monitors.
+INSERT INTO "app"."contacts" ("contact_id","title","given_name","surname","email","phone_no","role") VALUES
+ (12,NULL,'Ottilie','Marchbank','omarchbank@nhs.net',NULL,'Cardiac Physiologist, Cardiology');
+
+INSERT INTO "app"."evidence" (evidence_id, created_at, modified_at, assessment_date, assessment_date_desc, rating, rating_type, organisation_id, procured, scale, ward_department, summary, type_of_evidence_id) VALUES
+       (20003, '2026-12-03 09:00:00', NULL, NULL, NULL, NULL, NULL, 5, NULL, NULL, NULL, NULL, 8);
+
+INSERT INTO "app"."evidence_contacts" ("evidence_id","contact_id","discuss_implementation","discuss_training","discuss_outcomes","discuss_pharmacy_integration","discuss_business_case","discuss_real_world_use","discuss_ehr_integration") VALUES
+ (20003,12,TRUE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE);
+
+INSERT INTO "app"."aggregation_evidence" ("aggregation_id","evidence_id","manufacturer_id","gmdn_code") VALUES
+ (NULL,20003,13455,63088); -- Aorta Solutions, Blood glucose/blood pressure monitoring system
  
 
 -- Seed user for beta app login
@@ -157,9 +180,30 @@ INSERT INTO app.users (id, username, password_hash, given_name, last_name) VALUE
 INSERT INTO app.organisation_user (organisation_id, user_id) VALUES
   (3, 1);
 
+-- The seed user as a contact, once on a branded device and once at Supplier +
+-- Device Type level, so the "Add me as a contact" button is hidden on:
+--   the Heart Pro product page (but not Aorta Solutions' heart rate monitors)
+--   Praxis & Co's cruciate-retaining total knees (but not Praxis Total Knee)
+INSERT INTO "app"."contacts" ("contact_id","title","given_name","surname","email","phone_no","role","user_id") VALUES
+ (11,NULL,'Johnny','Test','test@example.com',NULL,'Procurement Lead, Barts Health',1);
+
+INSERT INTO "app"."evidence" (evidence_id, created_at, modified_at, assessment_date, assessment_date_desc, rating, rating_type, organisation_id, procured, scale, ward_department, summary, type_of_evidence_id) VALUES
+       (20001, '2026-12-03 09:00:00', NULL, NULL, NULL, NULL, NULL, 3, NULL, NULL, NULL, NULL, 8),
+       (20002, '2026-12-03 09:00:00', NULL, NULL, NULL, NULL, NULL, 3, NULL, NULL, NULL, NULL, 8);
+
+INSERT INTO "app"."evidence_contacts" ("evidence_id","contact_id","discuss_implementation","discuss_training","discuss_outcomes","discuss_pharmacy_integration","discuss_business_case","discuss_real_world_use","discuss_ehr_integration") VALUES
+ (20001,11,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE),
+ (20002,11,FALSE,FALSE,TRUE,FALSE,TRUE,FALSE,FALSE);
+
+INSERT INTO "app"."aggregation_evidence" ("aggregation_id","evidence_id","manufacturer_id","gmdn_code") VALUES
+ (7,20001,13455,35198), -- Heart Pro, Aorta Solutions, Heart rate monitor
+ (NULL,20002,91326,33665); -- Praxis & Co, Cruciate-retaining total knee prosthesis
+
 -- Update sequences for tables that were missing identity columns
 SELECT setval(pg_get_serial_sequence('"app"."contacts"', 'contact_id'), COALESCE((SELECT MAX("contact_id") FROM "app"."contacts"), 1));
 SELECT setval(pg_get_serial_sequence('"app"."document_type"', 'type_of_doc_id'), COALESCE((SELECT MAX("type_of_doc_id") FROM "app"."document_type"), 1));
 SELECT setval(pg_get_serial_sequence('"app"."org_category"', 'org_category_id'), COALESCE((SELECT MAX("org_category_id") FROM "app"."org_category"), 1));
 SELECT setval(pg_get_serial_sequence('"app"."org_type"', 'org_type_id'), COALESCE((SELECT MAX("org_type_id") FROM "app"."org_type"), 1));
 SELECT setval(pg_get_serial_sequence('"app"."organisations"', 'organisation_id'), COALESCE((SELECT MAX("organisation_id") FROM "app"."organisations"), 1));
+SELECT setval(pg_get_serial_sequence('"app"."evidence"', 'evidence_id'), COALESCE((SELECT MAX("evidence_id") FROM "app"."evidence"), 1));
+SELECT setval(pg_get_serial_sequence('"app"."users"', 'id'), COALESCE((SELECT MAX("id") FROM "app"."users"), 1));

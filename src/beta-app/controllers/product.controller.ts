@@ -12,6 +12,11 @@ import {
   getContractWithRef,
 } from "../services/atamisService.js";
 import {
+  addUserAsContact,
+  getAddContactState,
+  userHasContactForAggregation,
+} from "../services/evidenceService.js";
+import {
   getAggregationWithId,
   getEvidenceCardsForProduct,
   getTrustExperienceForAggregation,
@@ -41,6 +46,8 @@ interface ProductPageKey extends ProductKey {
 
 // What differs between reaching a product by search and by browsing
 interface ProductRoute {
+  addContactDoneHref: string;
+  addContactHref: string;
   breadcrumbs: Breadcrumb[];
   deviceType: string;
   deviceTypeHref?: string;
@@ -112,6 +119,8 @@ const getProductRoute = (
   const relatedTrustsPath = `${productPath}/related-trusts`;
 
   return {
+    addContactDoneHref: `${productPath}/add-contact/done${searchQueryString}`,
+    addContactHref: `${productPath}/add-contact${searchQueryString}`,
     breadcrumbs: [
       ...breadcrumbs,
       {
@@ -188,8 +197,14 @@ const renderProductPage = async (
   res: Response,
   key: ProductPageKey,
   route: ProductRoute,
+  userId: number | undefined,
 ) => {
-  const trustData = await getProductTrustData(toProductScope(key));
+  const [trustData, userHasContact] = await Promise.all([
+    getProductTrustData(toProductScope(key)),
+    userId === undefined
+      ? false
+      : userHasContactForAggregation(userId, key.aggregationId),
+  ]);
 
   const productAggregation: ProductAggregation = {
     aggregationName: key.aggregationName,
@@ -200,12 +215,14 @@ const renderProductPage = async (
   };
 
   res.render("product", {
+    addContactHref: route.addContactHref,
     breadcrumbs: route.breadcrumbs,
     deviceTypeHref: route.deviceTypeHref,
     productAggregation,
     relatedTrustsHref: route.relatedTrustsHref,
     supplierHref: route.supplierHref,
     trustsHref: route.trustsHref,
+    userDoesNotHaveContactAdded: !userHasContact,
   });
 };
 
@@ -213,7 +230,7 @@ export const renderProduct = async (req: Request, res: Response) => {
   const product = await getProductFromRequest(req, res, getSearchProductRoute);
 
   if (product) {
-    await renderProductPage(res, product.key, product.route);
+    await renderProductPage(res, product.key, product.route, req.user?.id);
   }
 };
 
@@ -225,8 +242,147 @@ export const renderProductInCategory = async (req: Request, res: Response) => {
   );
 
   if (product) {
-    await renderProductPage(res, product.key, product.route);
+    await renderProductPage(res, product.key, product.route, req.user?.id);
   }
+};
+
+type AddContactHandler = (
+  res: Response,
+  product: { key: ProductPageKey; route: ProductRoute },
+  userId: number,
+) => Promise<void>;
+
+const addContactHandler =
+  (
+    getRoute: (
+      req: Request,
+      key: ProductKey,
+    ) => Promise<ProductRoute | undefined>,
+    handle: AddContactHandler,
+  ) =>
+  async (req: Request, res: Response) => {
+    const userId = req.user?.id;
+
+    if (userId === undefined) {
+      throw new Error("Unable to determine user ID");
+    }
+
+    const product = await getProductFromRequest(req, res, getRoute);
+
+    if (product) {
+      await handle(res, product, userId);
+    }
+  };
+
+const renderAddContactPage: AddContactHandler = async (
+  res,
+  { key, route },
+  userId,
+) => {
+  const { contact, isContact, organisation } = await getAddContactState(
+    userId,
+    toProductScope(key),
+  );
+
+  if (isContact) {
+    res.redirect(route.productHref);
+    return;
+  }
+
+  res.render("add-contact/index", {
+    addContactHref: route.addContactHref,
+    contact,
+    name: key.aggregationName,
+    organisationName: organisation.organisationName,
+    pageHref: route.productHref,
+  });
+};
+
+const addContact: AddContactHandler = async (res, { key, route }, userId) => {
+  const added = await addUserAsContact(userId, toProductScope(key));
+
+  res.redirect(added ? route.addContactDoneHref : route.productHref);
+};
+
+const renderAddContactDonePage: AddContactHandler = async (
+  res,
+  { key, route },
+  userId,
+) => {
+  const { isContact, organisation } = await getAddContactState(
+    userId,
+    toProductScope(key),
+  );
+
+  if (!isContact) {
+    res.redirect(route.productHref);
+    return;
+  }
+
+  res.render("add-contact/done", {
+    contactDetailsHref: route.getTrustHref(organisation.organisationId),
+    name: key.aggregationName,
+    pageHref: route.productHref,
+  });
+};
+
+export const renderProductAddContact = addContactHandler(
+  getSearchProductRoute,
+  renderAddContactPage,
+);
+
+export const renderProductAddContactInCategory = addContactHandler(
+  getCategoryProductRoute,
+  renderAddContactPage,
+);
+
+export const postProductAddContact = addContactHandler(
+  getSearchProductRoute,
+  addContact,
+);
+
+export const postProductAddContactInCategory = addContactHandler(
+  getCategoryProductRoute,
+  addContact,
+);
+
+export const renderProductAddContactDone = addContactHandler(
+  getSearchProductRoute,
+  renderAddContactDonePage,
+);
+
+export const renderProductAddContactDoneInCategory = addContactHandler(
+  getCategoryProductRoute,
+  renderAddContactDonePage,
+);
+
+// Useful marks are on the link between evidence and a branded device, which
+// the page identifies by aggregation and evidence
+const getAggregationEvidenceId = async (
+  aggregationId: number,
+  evidenceId: number,
+) => {
+  const link = await db
+    .withSchema("app")
+    .selectFrom("aggregation_evidence")
+    .select("aggregationEvidenceId")
+    .where("aggregationId", "=", aggregationId)
+    .where("evidenceId", "=", evidenceId)
+    .executeTakeFirst();
+
+  return link?.aggregationEvidenceId;
+};
+
+const countUsefulMarks = async (aggregationEvidenceId: number) => {
+  const countUseful = await db
+    .withSchema("app")
+    .selectFrom("aggregation_evidence_useful")
+    .select(db.fn.count<string>("userId").as("count"))
+    .where("aggregationEvidenceId", "=", aggregationEvidenceId)
+    .execute();
+
+  // Postgres returns count() as a bigint, which pg gives as a string
+  return Number(countUseful[0].count);
 };
 
 export const postMarkUseful = async (req: Request, res: Response) => {
@@ -247,26 +403,22 @@ export const postMarkUseful = async (req: Request, res: Response) => {
   }
 
   try {
+    const aggregationEvidenceId = await getAggregationEvidenceId(
+      aggregationId,
+      evidenceId,
+    );
+
+    if (aggregationEvidenceId === undefined) {
+      return res.status(404).send("Evidence not found for this device");
+    }
+
     await db
       .withSchema("app")
-      .insertInto("product_evidence_useful")
-      .values({
-        aggregationId,
-        evidenceId: evidenceId,
-        userId,
-      })
+      .insertInto("aggregation_evidence_useful")
+      .values({ aggregationEvidenceId, userId })
       .execute();
 
-    const countUseful = await db
-      .withSchema("app")
-      .selectFrom("product_evidence_useful")
-      .select(db.fn.count<string>("evidenceId").as("count"))
-      .where("evidenceId", "=", evidenceId)
-      .where("aggregationId", "=", aggregationId)
-      .execute();
-
-    // Postgres returns count() as a bigint, which pg gives as a string
-    const count = Number(countUseful[0].count);
+    const count = await countUsefulMarks(aggregationEvidenceId);
 
     res.status(200).send({ count: count });
   } catch (error) {
@@ -294,24 +446,23 @@ export const postUnmarkUseful = async (req: Request, res: Response) => {
   }
 
   try {
+    const aggregationEvidenceId = await getAggregationEvidenceId(
+      aggregationId,
+      evidenceId,
+    );
+
+    if (aggregationEvidenceId === undefined) {
+      return res.status(404).send("Evidence not found for this device");
+    }
+
     await db
       .withSchema("app")
-      .deleteFrom("product_evidence_useful")
-      .where("evidenceId", "=", evidenceId)
-      .where("aggregationId", "=", aggregationId)
+      .deleteFrom("aggregation_evidence_useful")
+      .where("aggregationEvidenceId", "=", aggregationEvidenceId)
       .where("userId", "=", userId)
       .execute();
 
-    const countUseful = await db
-      .withSchema("app")
-      .selectFrom("product_evidence_useful")
-      .select(db.fn.count<string>("evidenceId").as("count"))
-      .where("aggregationId", "=", aggregationId)
-      .where("evidenceId", "=", evidenceId)
-      .execute();
-
-    // Postgres returns count() as a bigint, which pg gives as a string
-    const count = Number(countUseful[0].count);
+    const count = await countUsefulMarks(aggregationEvidenceId);
 
     res.status(200).send({ count: count });
   } catch (error) {

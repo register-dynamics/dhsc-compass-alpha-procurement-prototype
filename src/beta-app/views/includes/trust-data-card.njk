@@ -1,5 +1,6 @@
 {% from "card/macro.njk" import card %}
 {% from "summary-list/macro.njk" import summaryList %}
+{% from "button/macro.njk" import button %}
 
 {#
   An "Available trust data" card, for the TrustData from trustDataService.
@@ -12,6 +13,9 @@
     href             Optional "View trusts" link
     headingLevel     Optional, passed to the card
     headingClasses   Optional, passed to the card
+    showAddContactButton  Optional, whether to show the "Add me as a contact" button
+    userDoesNotHaveContactAdded  Optional, whether the user has not added themselves as a contact,                                used to determine whether to show the "Add me as a contact" button
+    addContactHref   Optional, the href for the "Add me as a contact" button
 #}
 {% macro trust_data_card(params) %}
     {% set trustCount = params.trustData.trustCount %}
@@ -44,9 +48,18 @@
         {% endif %}
         {{ summaryList({ rows: rows }) }}
         {% if params.href %}
-            <p class="nhsuk-u-margin-bottom-0">
+            <p>
                 <a href="{{ params.href }}">View trusts</a>
             </p>
+        {% endif %}
+        {% if params.showAddContactButton and params.userDoesNotHaveContactAdded %}
+            {{ button({
+                text: "Add me as a contact for this device",
+                href: params.addContactHref,
+                variant: "secondary",
+                small: true,
+                classes: "nhsuk-u-margin-bottom-0"
+            }) }}
         {% endif %}
     {% endcall %}
 {% endmacro %}

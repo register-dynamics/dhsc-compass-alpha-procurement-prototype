@@ -5,14 +5,14 @@ import { Generated, Selectable } from "kysely";
 import type { EvidenceContact } from "../models/evidenceContact.js";
 export interface Database {
   contacts: ContactTable;
-  product_evidence: ProductEvidenceTable;
+  aggregation_evidence: AggregationEvidenceTable;
   evidence_type: EvidenceTypeTable;
   evidence: EvidenceTable;
   document_type: DocumentTypeTable;
   documents: DocumentTable;
   organisation_details: OrganisationDetailsTable;
   evidence_contacts: EvidenceContactsTable;
-  product_evidence_useful: ProductEvidenceUsefulTable;
+  aggregation_evidence_useful: AggregationEvidenceUsefulTable;
   search: SearchTable;
   aggregation_search: AggregationSearchTable;
   device_type_search: DeviceTypeSearchTable;
@@ -47,11 +47,19 @@ export interface ContactTable {
   userId: null | number;
 }
 
-export type ProductEvidence = Selectable<ProductEvidenceTable>;
+export type AggregationEvidence = Selectable<AggregationEvidenceTable>;
 
-export interface ProductEvidenceTable {
-  aggregationId: number;
+// Evidence added to a branded device has an aggregationId. Evidence added at
+// Supplier + Device Type level doesn't. Every link has the supplier and device
+// type (GMDN code), so evidence on a branded device can also be found from its
+// Supplier + Device Type.
+export interface AggregationEvidenceTable {
+  aggregationEvidenceId: Generated<number>;
   evidenceId: number;
+  manufacturerId: number;
+  // Null only for a branded device whose device type has no GMDN code
+  gmdnCode: null | number;
+  aggregationId: null | number;
 }
 
 export type EvidenceType = Selectable<EvidenceTypeTable>;
@@ -120,11 +128,11 @@ export interface EvidenceContactsTable {
   discussEhrIntegration: boolean;
 }
 
-export type ProductEvidenceUseful = Selectable<ProductEvidenceUsefulTable>;
+export type AggregationEvidenceUseful =
+  Selectable<AggregationEvidenceUsefulTable>;
 
-export interface ProductEvidenceUsefulTable {
-  aggregationId: number;
-  evidenceId: number;
+export interface AggregationEvidenceUsefulTable {
+  aggregationEvidenceId: number;
   userId: number;
   dateMarkedUseful: Generated<Date>;
 }
@@ -206,6 +214,7 @@ export type OrganisationUser = Selectable<OrganisationUserTable>;
 export interface OrganisationUserTable {
   organisationId: number;
   userId: number;
+  createdAt: Generated<Date>;
 }
 
 export type OrganisationContact = Selectable<OrganisationContactTable>;
