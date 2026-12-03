@@ -3,8 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   postMarkUseful,
+  postProductAddContact,
   postUnmarkUseful,
   renderProduct,
+  renderProductAddContact,
+  renderProductAddContactDone,
   renderProductInCategory,
   renderProductTrustExperience,
 } from "./product.controller.js";
@@ -32,6 +35,7 @@ vi.mock("../database/client.js", () => ({
 }));
 
 const {
+  addUserAsContactMock,
   getAggregationWithIdMock,
   getContractsForTrustAndProductMock,
   getProductTrustDataMock,
@@ -40,6 +44,7 @@ const {
   getTrustExperienceForAggregationMock,
   userHasContactForAggregationMock,
 } = vi.hoisted(() => ({
+  addUserAsContactMock: vi.fn(),
   getAggregationWithIdMock: vi.fn(),
   getContractsForTrustAndProductMock: vi.fn(),
   getProductTrustDataMock: vi.fn(),
@@ -56,6 +61,7 @@ vi.mock("../services/productsService.js", async (importOriginal) => ({
 }));
 
 vi.mock("../services/evidenceService.js", () => ({
+  addUserAsContact: addUserAsContactMock,
   userHasContactForAggregation: userHasContactForAggregationMock,
 }));
 
@@ -130,6 +136,7 @@ describe("Product controller", () => {
     getTrustExperienceForAggregationMock.mockReset();
     getContractsForTrustAndProductMock.mockReset();
     userHasContactForAggregationMock.mockReset();
+    addUserAsContactMock.mockReset();
 
     countMock.mockReturnValue({
       as: vi.fn().mockReturnValue("totalUsefulCount"),
@@ -689,5 +696,57 @@ describe("Product controller", () => {
     expect(status).toHaveBeenCalledWith(500);
     expect(send).toHaveBeenCalledWith("Failed to unmark as useful");
     consoleError.mockRestore();
+  });
+
+  describe("add contact pages", () => {
+    const productPath = "/device-type/40/supplier/3/product/21";
+
+    it.each([
+      ["GET", renderProductAddContact],
+      ["POST", postProductAddContact],
+      ["GET done", renderProductAddContactDone],
+    ])(
+      "%s /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId/add-contact errors without a user ID",
+      async (_, handler) => {
+        await expect(
+          handler(
+            { params: productParams, query: {} } as unknown as Request,
+            {} as Response,
+          ),
+        ).rejects.toThrow("Unable to determine user ID");
+        expect(getSupplierInSearchMock).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      [true, `${productPath}/add-contact/done?q=pump`],
+      [false, `${productPath}?q=pump`],
+    ])(
+      "POST /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId/add-contact redirects when adding the user returns %s",
+      async (added, location) => {
+        getSupplierInSearchMock.mockResolvedValue(
+          supplierPage({ searchQueryString: "?q=pump" }),
+        );
+        getAggregationWithIdMock.mockResolvedValue(pumpAggregation());
+        addUserAsContactMock.mockResolvedValue(added);
+        const redirect = vi.fn();
+
+        await postProductAddContact(
+          {
+            params: productParams,
+            query: { q: "pump" },
+            user: { id: 56 },
+          } as unknown as Request,
+          { redirect } as unknown as Response,
+        );
+
+        expect(addUserAsContactMock).toHaveBeenCalledWith(56, {
+          aggregationId: 21,
+          gmdnCode: 40,
+          manufacturerId: 3,
+        });
+        expect(redirect).toHaveBeenCalledWith(location);
+      },
+    );
   });
 });

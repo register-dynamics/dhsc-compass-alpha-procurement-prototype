@@ -1,10 +1,16 @@
 import { Router } from "express";
 
 import {
+  postDeviceTypeSupplierAddContactFromSearch,
+  postDeviceTypeSupplierAddContactInCategory,
   renderDeviceType,
   renderDeviceTypeRelatedContract,
   renderDeviceTypeRelatedTrusts,
   renderDeviceTypeSupplier,
+  renderDeviceTypeSupplierAddContactDoneFromSearch,
+  renderDeviceTypeSupplierAddContactDoneInCategory,
+  renderDeviceTypeSupplierAddContactFromSearch,
+  renderDeviceTypeSupplierAddContactInCategory,
   renderDeviceTypeSupplierFromSearch,
   renderDeviceTypeSupplierRelatedContract,
   renderDeviceTypeSupplierRelatedContractFromSearch,
@@ -85,26 +91,36 @@ const routeDefinitions: RouteDefinition[] = [
     method: "get",
     path: `${searchSupplierPath}/related-trusts/contract/:contractId`,
   },
-  // {
-  //   handler: renderDeviceTypeSupplierAddContactFromSearch,
-  //   method: "get",
-  //   path: `${searchSupplierPath}/add-contact`,
-  // },
-  // {
-  //   handler: postDeviceTypeSupplierAddContactFromSearch,
-  //   method: "post",
-  //   path: `${searchSupplierPath}/add-contact`,
-  // },
-  // {
-  //   handler: renderDeviceTypeSupplierAddContactInCategory,
-  //   method: "get",
-  //   path: `${categorySupplierPath}/add-contact`,
-  // },
-  // {
-  //   handler: postDeviceTypeSupplierAddContactInCategory,
-  //   method: "post",
-  //   path: `${categorySupplierPath}/add-contact`,
-  // }
+  {
+    handler: renderDeviceTypeSupplierAddContactFromSearch,
+    method: "get",
+    path: `${searchSupplierPath}/add-contact`,
+  },
+  {
+    handler: postDeviceTypeSupplierAddContactFromSearch,
+    method: "post",
+    path: `${searchSupplierPath}/add-contact`,
+  },
+  {
+    handler: renderDeviceTypeSupplierAddContactDoneFromSearch,
+    method: "get",
+    path: `${searchSupplierPath}/add-contact/done`,
+  },
+  {
+    handler: renderDeviceTypeSupplierAddContactInCategory,
+    method: "get",
+    path: `${categorySupplierPath}/add-contact`,
+  },
+  {
+    handler: postDeviceTypeSupplierAddContactInCategory,
+    method: "post",
+    path: `${categorySupplierPath}/add-contact`,
+  },
+  {
+    handler: renderDeviceTypeSupplierAddContactDoneInCategory,
+    method: "get",
+    path: `${categorySupplierPath}/add-contact/done`,
+  },
 ];
 
 registerRoutes(router, routeDefinitions);

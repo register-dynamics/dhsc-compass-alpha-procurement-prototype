@@ -1,0 +1,31 @@
+{% extends "layouts/base.html" %}
+
+{% from "panel/macro.njk" import panel %}
+
+{% set pageName = "Thank you" %}
+{% set mainClasses = "nhsuk-main-wrapper--s" %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    {{ panel({
+      titleText: "Thank you",
+      headingLevel: 1,
+      text: "Your details now appear on " + name
+    }) }}
+
+    <h2 class="nhsuk-heading-m">What happens next</h2>
+    <p>Other NHS trusts can now see your details on {{ name }} and contact you about it.</p>
+
+    {% if contactDetailsHref %}
+      <p><a href="{{ contactDetailsHref }}">Go to your contact details</a></p>
+    {% else %}
+      <p><a href="{{ pageHref }}">Return to {{ name }}</a></p>
+    {% endif %}
+
+  </div>
+</div>
+
+{% endblock %}

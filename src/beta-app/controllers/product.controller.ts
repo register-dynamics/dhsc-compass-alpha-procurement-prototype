@@ -11,7 +11,11 @@ import {
   getContractsForTrustAndProduct,
   getContractWithRef,
 } from "../services/atamisService.js";
-import { userHasContactForAggregation } from "../services/evidenceService.js";
+import {
+  addUserAsContact,
+  getAddContactState,
+  userHasContactForAggregation,
+} from "../services/evidenceService.js";
 import {
   getAggregationWithId,
   getEvidenceCardsForProduct,
@@ -42,6 +46,7 @@ interface ProductPageKey extends ProductKey {
 
 // What differs between reaching a product by search and by browsing
 interface ProductRoute {
+  addContactDoneHref: string;
   addContactHref: string;
   breadcrumbs: Breadcrumb[];
   deviceType: string;
@@ -114,6 +119,7 @@ const getProductRoute = (
   const relatedTrustsPath = `${productPath}/related-trusts`;
 
   return {
+    addContactDoneHref: `${productPath}/add-contact/done${searchQueryString}`,
     addContactHref: `${productPath}/add-contact${searchQueryString}`,
     breadcrumbs: [
       ...breadcrumbs,
@@ -239,6 +245,116 @@ export const renderProductInCategory = async (req: Request, res: Response) => {
     await renderProductPage(res, product.key, product.route, req.user?.id);
   }
 };
+
+type AddContactHandler = (
+  res: Response,
+  product: { key: ProductPageKey; route: ProductRoute },
+  userId: number,
+) => Promise<void>;
+
+const addContactHandler =
+  (
+    getRoute: (
+      req: Request,
+      key: ProductKey,
+    ) => Promise<ProductRoute | undefined>,
+    handle: AddContactHandler,
+  ) =>
+  async (req: Request, res: Response) => {
+    const userId = req.user?.id;
+
+    if (userId === undefined) {
+      throw new Error("Unable to determine user ID");
+    }
+
+    const product = await getProductFromRequest(req, res, getRoute);
+
+    if (product) {
+      await handle(res, product, userId);
+    }
+  };
+
+const renderAddContactPage: AddContactHandler = async (
+  res,
+  { key, route },
+  userId,
+) => {
+  const { contact, isContact, organisation } = await getAddContactState(
+    userId,
+    toProductScope(key),
+  );
+
+  if (isContact) {
+    res.redirect(route.productHref);
+    return;
+  }
+
+  res.render("add-contact/index", {
+    addContactHref: route.addContactHref,
+    contact,
+    name: key.aggregationName,
+    organisationName: organisation.organisationName,
+    pageHref: route.productHref,
+  });
+};
+
+const addContact: AddContactHandler = async (res, { key, route }, userId) => {
+  const added = await addUserAsContact(userId, toProductScope(key));
+
+  res.redirect(added ? route.addContactDoneHref : route.productHref);
+};
+
+const renderAddContactDonePage: AddContactHandler = async (
+  res,
+  { key, route },
+  userId,
+) => {
+  const { isContact, organisation } = await getAddContactState(
+    userId,
+    toProductScope(key),
+  );
+
+  if (!isContact) {
+    res.redirect(route.productHref);
+    return;
+  }
+
+  res.render("add-contact/done", {
+    contactDetailsHref: route.getTrustHref(organisation.organisationId),
+    name: key.aggregationName,
+    pageHref: route.productHref,
+  });
+};
+
+export const renderProductAddContact = addContactHandler(
+  getSearchProductRoute,
+  renderAddContactPage,
+);
+
+export const renderProductAddContactInCategory = addContactHandler(
+  getCategoryProductRoute,
+  renderAddContactPage,
+);
+
+export const postProductAddContact = addContactHandler(
+  getSearchProductRoute,
+  addContact,
+);
+
+export const postProductAddContactInCategory = addContactHandler(
+  getCategoryProductRoute,
+  addContact,
+);
+
+export const renderProductAddContactDone = addContactHandler(
+  getSearchProductRoute,
+  renderAddContactDonePage,
+);
+
+export const renderProductAddContactDoneInCategory = addContactHandler(
+  getCategoryProductRoute,
+  renderAddContactDonePage,
+);
 
 // Useful marks are on the link between evidence and a branded device, which
 // the page identifies by aggregation and evidence

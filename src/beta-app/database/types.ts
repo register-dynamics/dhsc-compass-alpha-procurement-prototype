@@ -214,6 +214,7 @@ export type OrganisationUser = Selectable<OrganisationUserTable>;
 export interface OrganisationUserTable {
   organisationId: number;
   userId: number;
+  createdAt: Generated<Date>;
 }
 
 export type OrganisationContact = Selectable<OrganisationContactTable>;
