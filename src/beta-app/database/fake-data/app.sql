@@ -154,6 +154,22 @@ INNER JOIN (VALUES
  (7,4321), -- Heart Pro
  (15,9123) -- Aorta BP Monitor
 ) AS l (aggregation_id, evidence_id) ON l.aggregation_id = a.aggregation_id;
+
+-- Evidence at Supplier + Device Type level, for Aorta Solutions' blood
+-- glucose/blood pressure monitoring systems as a whole. Heart rate monitors
+-- are a related device type, so it's also on the related cards for Aorta
+-- Solutions' heart rate monitors.
+INSERT INTO "app"."contacts" ("contact_id","title","given_name","surname","email","phone_no","role") VALUES
+ (12,NULL,'Ottilie','Marchbank','omarchbank@nhs.net',NULL,'Cardiac Physiologist, Cardiology');
+
+INSERT INTO "app"."evidence" (evidence_id, created_at, modified_at, assessment_date, assessment_date_desc, rating, rating_type, organisation_id, procured, scale, ward_department, summary, type_of_evidence_id) VALUES
+       (20003, '2026-12-03 09:00:00', NULL, NULL, NULL, NULL, NULL, 5, NULL, NULL, NULL, NULL, 8);
+
+INSERT INTO "app"."evidence_contacts" ("evidence_id","contact_id","discuss_implementation","discuss_training","discuss_outcomes","discuss_pharmacy_integration","discuss_business_case","discuss_real_world_use","discuss_ehr_integration") VALUES
+ (20003,12,TRUE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE);
+
+INSERT INTO "app"."aggregation_evidence" ("aggregation_id","evidence_id","manufacturer_id","gmdn_code") VALUES
+ (NULL,20003,13455,63088); -- Aorta Solutions, Blood glucose/blood pressure monitoring system
  
 
 -- Seed user for beta app login

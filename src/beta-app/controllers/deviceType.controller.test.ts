@@ -162,7 +162,9 @@ describe("Device type controller", () => {
 
       expect(cardHeadings(response.text)).toEqual([
         "7 trusts have Aorta Solutions Heart rate monitor experience",
-        "4 trusts have experience with Aorta Solutions devices in the same or related categories",
+        // Guy's has evidence for Aorta Solutions' BP monitoring systems as a
+        // whole, a related term
+        "5 trusts have experience with Aorta Solutions devices in the same or related categories",
       ]);
     });
 

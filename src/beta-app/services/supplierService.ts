@@ -26,8 +26,10 @@ export interface SupplierForDeviceType {
 //
 // Trusts with available data are found via
 // device_type -> products -> aggregation_id -> app.aggregation_evidence
-//   -> app.evidence.
-// The tables live in different schemas, so this is two queries merged here.
+//   -> app.evidence,
+// with the evidence added for each supplier's devices of the type as a
+// whole (Supplier + Device Type). The tables live in different schemas, so
+// these are separate queries merged here.
 export const getSuppliersForDeviceType = async (
   deviceTypeId: number,
 ): Promise<SupplierForDeviceType[]> => {
@@ -75,6 +77,23 @@ export const getSuppliersForDeviceType = async (
     ...new Set(deviceRows.flatMap((row) => row.aggregationId ?? [])),
   ];
 
+  // By supplier, for the evidence added for its devices of the type as a whole
+  const orgsBySupplier = new Map<number, Set<number>>();
+  const supplierEvidenceRows = await db
+    .withSchema("app")
+    .selectFrom("aggregation_evidence as ae")
+    .innerJoin("evidence as e", "e.evidenceId", "ae.evidenceId")
+    .select(["ae.manufacturerId", "e.organisationId"])
+    .where("ae.gmdnCode", "=", deviceTypeId)
+    .where("ae.aggregationId", "is", null)
+    .execute();
+
+  for (const row of supplierEvidenceRows) {
+    const orgs = orgsBySupplier.get(row.manufacturerId) ?? new Set();
+    orgs.add(row.organisationId);
+    orgsBySupplier.set(row.manufacturerId, orgs);
+  }
+
   const orgsByAggregation = new Map<number, Set<number>>();
   if (allAggregationIds.length > 0) {
     const evidenceRows = await db
@@ -97,7 +116,7 @@ export const getSuppliersForDeviceType = async (
     .map(([manufacturerId, supplier]) => {
       // Union across aggregations so a trust with evidence on several of
       // this supplier's products is only counted once.
-      const trusts = new Set<number>();
+      const trusts = new Set(orgsBySupplier.get(manufacturerId));
       for (const aggregationId of supplier.aggregationIds) {
         orgsByAggregation
           .get(aggregationId)

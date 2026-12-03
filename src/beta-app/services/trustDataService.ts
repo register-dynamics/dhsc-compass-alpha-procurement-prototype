@@ -34,6 +34,14 @@ import {
 //
 // Every other contract for the page's term or a related term - with the
 // page's supplier, if it has one - is a possible match, on the related card.
+//
+// Evidence is added either for a branded device (an aggregation) or for a
+// supplier's devices of a GMDN term as a whole (Supplier + Device Type). It's
+// on a card wherever those devices are: branded device evidence on its
+// aggregation's cards, and Supplier + Device Type evidence on the cards for
+// the supplier, for every supplier, or for related terms. As it isn't about
+// any one device, it's on the product page's related card, not its exact
+// card.
 
 // A product page is for an aggregation under one GMDN term, as an aggregation
 // can span several. Evidence is linked to the whole aggregation, but contracts
@@ -87,6 +95,17 @@ interface ContractScope {
   relatedGmdnCodes: number[];
 }
 
+// The evidence a card counts
+interface EvidenceScope {
+  // Evidence added for any of these branded devices
+  aggregationIds: number[];
+  // Only this supplier's Supplier + Device Type evidence. Leave out for
+  // every supplier's.
+  manufacturerId?: number;
+  // Evidence added at Supplier + Device Type level for any of these terms
+  supplierGmdnCodes: number[];
+}
+
 export const getProductTrustData = async (
   product: ProductScope,
 ): Promise<TrustDataCards> => {
@@ -101,13 +120,20 @@ export const getProductTrustData = async (
   ]);
 
   const [exact, related] = await Promise.all([
-    getTrustData([product.aggregationId], contracts.exact),
     getTrustData(
-      // Evidence is for the whole aggregation, so it's all on the exact card,
-      // even where the aggregation is also under a related term
-      supplierAggregations.filter(
-        (aggregationId) => aggregationId !== product.aggregationId,
-      ),
+      { aggregationIds: [product.aggregationId], supplierGmdnCodes: [] },
+      contracts.exact,
+    ),
+    getTrustData(
+      {
+        // Evidence is for the whole aggregation, so it's all on the exact
+        // card, even where the aggregation is also under a related term
+        aggregationIds: supplierAggregations.filter(
+          (aggregationId) => aggregationId !== product.aggregationId,
+        ),
+        manufacturerId: product.manufacturerId,
+        supplierGmdnCodes: [product.gmdnCode, ...relatedGmdnCodes],
+      },
       contracts.related,
     ),
   ]);
@@ -170,13 +196,24 @@ export const getDeviceTypeTrustData = async (
   );
 
   const [exact, related] = await Promise.all([
-    getTrustData(exactAggregations, contracts.exact),
     getTrustData(
-      // An aggregation can span several GMDN terms, so one that's also for
-      // this term is on the exact card
-      relatedAggregations.filter(
-        (aggregationId) => !exactAggregations.includes(aggregationId),
-      ),
+      {
+        aggregationIds: exactAggregations,
+        manufacturerId,
+        supplierGmdnCodes: [gmdnCode],
+      },
+      contracts.exact,
+    ),
+    getTrustData(
+      {
+        // An aggregation can span several GMDN terms, so one that's also for
+        // this term is on the exact card
+        aggregationIds: relatedAggregations.filter(
+          (aggregationId) => !exactAggregations.includes(aggregationId),
+        ),
+        manufacturerId,
+        supplierGmdnCodes: relatedGmdnCodes,
+      },
       contracts.related,
     ),
   ]);
@@ -201,7 +238,14 @@ export const getDeviceTypeTrustCards = async (
     }),
   ]);
 
-  return await getTrustCards(aggregations, contracts.exact);
+  return await getTrustCards(
+    {
+      aggregationIds: aggregations,
+      manufacturerId,
+      supplierGmdnCodes: [gmdnCode],
+    },
+    contracts.exact,
+  );
 };
 
 // The contracts counted on the device type page's related card. Leave out
@@ -329,12 +373,12 @@ const getAggregationsWithGmdnCodes = async (
   return rows.map((row) => row.aggregationId);
 };
 
-// Evidence linked to any of the aggregations, and the given contracts
+// The evidence in the scope, and the given contracts
 const getTrustData = async (
-  evidenceAggregations: number[],
+  evidenceScope: EvidenceScope,
   contracts: Contract[],
 ): Promise<TrustData> => {
-  const evidence = await getEvidenceData(evidenceAggregations);
+  const evidence = await getEvidenceData(evidenceScope);
 
   // Atamis names trusts as contracting authorities, which are matched to
   // organisations by name
@@ -351,9 +395,13 @@ const getTrustData = async (
   };
 };
 
-// 1 row per piece of evidence linked to any of the aggregations
-const getEvidenceRows = async (aggregations: number[]) => {
-  if (aggregations.length === 0) {
+// 1 row per piece of evidence in the scope
+const getEvidenceRows = async ({
+  aggregationIds,
+  manufacturerId,
+  supplierGmdnCodes,
+}: EvidenceScope) => {
+  if (aggregationIds.length === 0 && supplierGmdnCodes.length === 0) {
     return [];
   }
 
@@ -369,19 +417,30 @@ const getEvidenceRows = async (aggregations: number[]) => {
       "o.organisationName",
     ])
     .distinct()
-    // A device type can have thousands of aggregations, so they're passed as
-    // 1 array parameter rather than a parameter each
-    .where(sql<boolean>`ae.aggregation_id = ANY(${aggregations}::integer[])`)
+    .where((eb) =>
+      eb.or([
+        // A device type can have thousands of aggregations, so they're passed
+        // as 1 array parameter rather than a parameter each
+        sql<boolean>`ae.aggregation_id = ANY(${aggregationIds}::integer[])`,
+        eb.and([
+          eb("ae.aggregationId", "is", null),
+          sql<boolean>`ae.gmdn_code = ANY(${supplierGmdnCodes}::integer[])`,
+          ...(manufacturerId === undefined
+            ? []
+            : [eb("ae.manufacturerId", "=", manufacturerId)]),
+        ]),
+      ]),
+    )
     .execute();
 };
 
-// 1 card for each trust with evidence linked to any of the aggregations or
-// with any of the contracts, A to Z
+// 1 card for each trust with evidence in the scope or with any of the
+// contracts, A to Z
 const getTrustCards = async (
-  aggregations: number[],
+  evidenceScope: EvidenceScope,
   contracts: Contract[],
 ): Promise<TrustCard[]> => {
-  const evidenceRows = await getEvidenceRows(aggregations);
+  const evidenceRows = await getEvidenceRows(evidenceScope);
   const evidenceIds = evidenceRows.map((row) => row.evidenceId);
 
   const contractCounts = countContractsByTrust(contracts);
@@ -460,8 +519,8 @@ const getTrustCards = async (
     );
 };
 
-const getEvidenceData = async (aggregations: number[]) => {
-  const evidenceRows = await getEvidenceRows(aggregations);
+const getEvidenceData = async (evidenceScope: EvidenceScope) => {
+  const evidenceRows = await getEvidenceRows(evidenceScope);
 
   if (evidenceRows.length === 0) {
     return { documentCounts: [], organisationNames: [], peopleCount: 0 };
