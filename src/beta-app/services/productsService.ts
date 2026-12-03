@@ -1,5 +1,5 @@
 import { db } from "../database/client.js";
-import { Aggregation, Product, Search } from "../database/types.js";
+import { Aggregation, Product } from "../database/types.js";
 import { EvidenceCard } from "../models/evidenceCard.js";
 import {
   TrustExperience,
@@ -16,30 +16,6 @@ export const getProductsByDeviceId = async (deviceId: number) => {
     .selectAll()
     .where("deviceId", "=", deviceId)
     .execute();
-};
-
-export const getProductWithId = async (
-  productId: number,
-): Promise<null | Search> => {
-  const product = await db
-    .withSchema("external")
-    .selectFrom("search")
-    .selectAll()
-    .where("productId", "=", productId)
-    .executeTakeFirst();
-  return product ?? null;
-};
-
-export const getAggregationIdForProductId = async (
-  productId: number,
-): Promise<null | number> => {
-  const product = await db
-    .withSchema("external")
-    .selectFrom("products")
-    .select("aggregationId")
-    .where("productId", "=", productId)
-    .executeTakeFirst();
-  return product?.aggregationId ?? null;
 };
 
 // Returns null unless the aggregation is the supplier's. Its products can be
