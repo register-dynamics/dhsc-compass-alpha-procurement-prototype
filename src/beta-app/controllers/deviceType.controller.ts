@@ -10,6 +10,7 @@ import {
 } from "../models/view-models/deviceTypeTrusts.js";
 import { getRelatedContractsTable } from "../models/view-models/relatedContractsTable.js";
 import { getContractWithRef } from "../services/atamisService.js";
+import { userHasContactForDeviceTypeAndSupplier } from "../services/evidenceService.js";
 import {
   getBrowsePathForDeviceType,
   getGmdnTermsBeneathCategory,
@@ -91,7 +92,6 @@ export const renderDeviceType = async (req: Request, res: Response) => {
   ]);
 
   res.render("device-type", {
-    addContactHref: `${deviceTypePath}/add-contact`,
     breadcrumbs,
     deviceTypePath,
     gmdnTerm,
@@ -99,7 +99,6 @@ export const renderDeviceType = async (req: Request, res: Response) => {
     suppliers,
     trustData,
     trustsHref: `${deviceTypePath}/trusts`,
-    userDoesNotHaveContactAdded: true, // TODO: Implement contact status logic
   });
 };
 
@@ -348,17 +347,25 @@ type SupplierPage =
 const renderSupplierPage = async (
   res: Response,
   supplierPage: SupplierPage,
+  userId: number | undefined,
 ) => {
   if (!supplierPage) {
     res.status(404).render("not-found");
     return;
   }
 
-  const { searchQueryString, supplierPath } = supplierPage;
-  const trustData = await getDeviceTypeTrustData(
-    supplierPage.deviceTypeId,
-    supplierPage.supplier.manufacturerId,
-  );
+  const { deviceTypeId, searchQueryString, supplier, supplierPath } =
+    supplierPage;
+  const [trustData, userHasContact] = await Promise.all([
+    getDeviceTypeTrustData(deviceTypeId, supplier.manufacturerId),
+    userId === undefined
+      ? false
+      : userHasContactForDeviceTypeAndSupplier(
+          userId,
+          deviceTypeId,
+          supplier.manufacturerId,
+        ),
+  ]);
 
   res.render("device-type/supplier", {
     ...supplierPage,
@@ -366,7 +373,7 @@ const renderSupplierPage = async (
     relatedTrustsHref: `${supplierPath}/related-trusts${searchQueryString}`,
     trustData,
     trustsHref: `${supplierPath}/trusts${searchQueryString}`,
-    userDoesNotHaveContactAdded: true, // TODO: Implement contact status logic
+    userDoesNotHaveContactAdded: !userHasContact,
   });
 };
 
@@ -398,14 +405,14 @@ const getSupplierTrustsScope = (
 };
 
 export const renderDeviceTypeSupplier = async (req: Request, res: Response) => {
-  await renderSupplierPage(res, await getSupplierInCategory(req));
+  await renderSupplierPage(res, await getSupplierInCategory(req), req.user?.id);
 };
 
 export const renderDeviceTypeSupplierFromSearch = async (
   req: Request,
   res: Response,
 ) => {
-  await renderSupplierPage(res, await getSupplierInSearch(req));
+  await renderSupplierPage(res, await getSupplierInSearch(req), req.user?.id);
 };
 
 export const renderDeviceTypeSupplierTrusts = async (

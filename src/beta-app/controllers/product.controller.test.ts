@@ -38,6 +38,7 @@ const {
   getSupplierInCategoryMock,
   getSupplierInSearchMock,
   getTrustExperienceForAggregationMock,
+  userHasContactForAggregationMock,
 } = vi.hoisted(() => ({
   getAggregationWithIdMock: vi.fn(),
   getContractsForTrustAndProductMock: vi.fn(),
@@ -45,12 +46,17 @@ const {
   getSupplierInCategoryMock: vi.fn(),
   getSupplierInSearchMock: vi.fn(),
   getTrustExperienceForAggregationMock: vi.fn(),
+  userHasContactForAggregationMock: vi.fn(),
 }));
 
 vi.mock("../services/productsService.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../services/productsService.js")>()),
   getAggregationWithId: getAggregationWithIdMock,
   getTrustExperienceForAggregation: getTrustExperienceForAggregationMock,
+}));
+
+vi.mock("../services/evidenceService.js", () => ({
+  userHasContactForAggregation: userHasContactForAggregationMock,
 }));
 
 vi.mock("../services/atamisService.js", () => ({
@@ -123,6 +129,7 @@ describe("Product controller", () => {
     getSupplierInSearchMock.mockReset();
     getTrustExperienceForAggregationMock.mockReset();
     getContractsForTrustAndProductMock.mockReset();
+    userHasContactForAggregationMock.mockReset();
 
     countMock.mockReturnValue({
       as: vi.fn().mockReturnValue("totalUsefulCount"),
@@ -243,7 +250,10 @@ describe("Product controller", () => {
       gmdnCode: 40,
       manufacturerId: 3,
     });
+    expect(userHasContactForAggregationMock).not.toHaveBeenCalled();
     expect(render).toHaveBeenCalledWith("product", {
+      addContactHref:
+        "/device-type/40/supplier/3/product/21/add-contact?q=pump",
       breadcrumbs: [
         { href: "/", text: "Home" },
         { href: "/search-results?q=pump", text: "Search results" },
@@ -261,8 +271,47 @@ describe("Product controller", () => {
         "/device-type/40/supplier/3/product/21/related-trusts?q=pump",
       supplierHref: "/category/7/device-type/40/supplier/3",
       trustsHref: "/device-type/40/supplier/3/product/21/trusts?q=pump",
+      userDoesNotHaveContactAdded: true,
     });
   });
+
+  it.each([
+    ["is already a contact", true, false],
+    ["isn't a contact yet", false, true],
+  ])(
+    "GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId checks whether the signed in user %s",
+    async (_, userHasContact, userDoesNotHaveContactAdded) => {
+      const emptyTrustData = {
+        contractCount: 0,
+        documentCounts: [],
+        peopleCount: 0,
+        trustCount: 0,
+      };
+      getSupplierInSearchMock.mockResolvedValue(supplierPage());
+      getAggregationWithIdMock.mockResolvedValue(pumpAggregation());
+      getProductTrustDataMock.mockResolvedValue({
+        exact: emptyTrustData,
+        related: emptyTrustData,
+      });
+      userHasContactForAggregationMock.mockResolvedValue(userHasContact);
+
+      const render = vi.fn();
+      await renderProduct(
+        {
+          params: productParams,
+          query: {},
+          user: { id: 12 },
+        } as unknown as Request,
+        { render } as unknown as Response,
+      );
+
+      expect(userHasContactForAggregationMock).toHaveBeenCalledWith(12, 21);
+      expect(render).toHaveBeenCalledWith(
+        "product",
+        expect.objectContaining({ userDoesNotHaveContactAdded }),
+      );
+    },
+  );
 
   it("GET /category/:categoryId/device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId links within its own path", async () => {
     const emptyTrustData = {

@@ -11,6 +11,7 @@ import {
   getContractsForTrustAndProduct,
   getContractWithRef,
 } from "../services/atamisService.js";
+import { userHasContactForAggregation } from "../services/evidenceService.js";
 import {
   getAggregationWithId,
   getEvidenceCardsForProduct,
@@ -57,7 +58,6 @@ interface ProductRoute {
   supplierHref?: string;
   supplierName: string;
   trustsHref: string;
-  userDoesNotHaveContactAdded: boolean;
 }
 
 type SupplierPage =
@@ -133,7 +133,6 @@ const getProductRoute = (
     supplierHref,
     supplierName: supplier.manOrganisationName,
     trustsHref: `${productPath}/trusts${searchQueryString}`,
-    userDoesNotHaveContactAdded: true, // TODO: Implement contact status logic
   };
 };
 
@@ -192,8 +191,14 @@ const renderProductPage = async (
   res: Response,
   key: ProductPageKey,
   route: ProductRoute,
+  userId: number | undefined,
 ) => {
-  const trustData = await getProductTrustData(toProductScope(key));
+  const [trustData, userHasContact] = await Promise.all([
+    getProductTrustData(toProductScope(key)),
+    userId === undefined
+      ? false
+      : userHasContactForAggregation(userId, key.aggregationId),
+  ]);
 
   const productAggregation: ProductAggregation = {
     aggregationName: key.aggregationName,
@@ -211,7 +216,7 @@ const renderProductPage = async (
     relatedTrustsHref: route.relatedTrustsHref,
     supplierHref: route.supplierHref,
     trustsHref: route.trustsHref,
-    userDoesNotHaveContactAdded: route.userDoesNotHaveContactAdded,
+    userDoesNotHaveContactAdded: !userHasContact,
   });
 };
 
@@ -219,7 +224,7 @@ export const renderProduct = async (req: Request, res: Response) => {
   const product = await getProductFromRequest(req, res, getSearchProductRoute);
 
   if (product) {
-    await renderProductPage(res, product.key, product.route);
+    await renderProductPage(res, product.key, product.route, req.user?.id);
   }
 };
 
@@ -231,7 +236,7 @@ export const renderProductInCategory = async (req: Request, res: Response) => {
   );
 
   if (product) {
-    await renderProductPage(res, product.key, product.route);
+    await renderProductPage(res, product.key, product.route, req.user?.id);
   }
 };
 
