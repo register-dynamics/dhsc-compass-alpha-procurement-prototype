@@ -85,6 +85,26 @@ const routeDefinitions: RouteDefinition[] = [
     method: "get",
     path: `${searchProductPath}/trust/:trustId`,
   },
+  // {
+  //   handler: renderProductAddContact,
+  //   method: "get",
+  //   path: `${searchProductPath}/add-contact`,
+  // },
+  // {
+  //   handler: postProductAddContact,
+  //   method: "post",
+  //   path: `${searchProductPath}/add-contact`,
+  // },
+  // {
+  //   handler: renderProductAddContactInCategory,
+  //   method: "get",
+  //   path: `${categoryProductPath}/add-contact`,
+  // },
+  // {
+  //   handler: postProductAddContactInCategory,
+  //   method: "post",
+  //   path: `${categoryProductPath}/add-contact`,
+  // }
 ];
 
 registerRoutes(router, routeDefinitions);

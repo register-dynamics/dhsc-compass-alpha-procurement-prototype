@@ -41,6 +41,7 @@ interface ProductPageKey extends ProductKey {
 
 // What differs between reaching a product by search and by browsing
 interface ProductRoute {
+  addContactHref: string;
   breadcrumbs: Breadcrumb[];
   deviceType: string;
   deviceTypeHref?: string;
@@ -56,6 +57,7 @@ interface ProductRoute {
   supplierHref?: string;
   supplierName: string;
   trustsHref: string;
+  userDoesNotHaveContactAdded: boolean;
 }
 
 type SupplierPage =
@@ -112,6 +114,7 @@ const getProductRoute = (
   const relatedTrustsPath = `${productPath}/related-trusts`;
 
   return {
+    addContactHref: `${productPath}/add-contact${searchQueryString}`,
     breadcrumbs: [
       ...breadcrumbs,
       {
@@ -130,6 +133,7 @@ const getProductRoute = (
     supplierHref,
     supplierName: supplier.manOrganisationName,
     trustsHref: `${productPath}/trusts${searchQueryString}`,
+    userDoesNotHaveContactAdded: true, // TODO: Implement contact status logic
   };
 };
 
@@ -200,12 +204,14 @@ const renderProductPage = async (
   };
 
   res.render("product", {
+    addContactHref: route.addContactHref,
     breadcrumbs: route.breadcrumbs,
     deviceTypeHref: route.deviceTypeHref,
     productAggregation,
     relatedTrustsHref: route.relatedTrustsHref,
     supplierHref: route.supplierHref,
     trustsHref: route.trustsHref,
+    userDoesNotHaveContactAdded: route.userDoesNotHaveContactAdded,
   });
 };
 

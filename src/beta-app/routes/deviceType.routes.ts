@@ -85,6 +85,26 @@ const routeDefinitions: RouteDefinition[] = [
     method: "get",
     path: `${searchSupplierPath}/related-trusts/contract/:contractId`,
   },
+  // {
+  //   handler: renderDeviceTypeSupplierAddContactFromSearch,
+  //   method: "get",
+  //   path: `${searchSupplierPath}/add-contact`,
+  // },
+  // {
+  //   handler: postDeviceTypeSupplierAddContactFromSearch,
+  //   method: "post",
+  //   path: `${searchSupplierPath}/add-contact`,
+  // },
+  // {
+  //   handler: renderDeviceTypeSupplierAddContactInCategory,
+  //   method: "get",
+  //   path: `${categorySupplierPath}/add-contact`,
+  // },
+  // {
+  //   handler: postDeviceTypeSupplierAddContactInCategory,
+  //   method: "post",
+  //   path: `${categorySupplierPath}/add-contact`,
+  // }
 ];
 
 registerRoutes(router, routeDefinitions);

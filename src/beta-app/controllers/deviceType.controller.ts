@@ -91,6 +91,7 @@ export const renderDeviceType = async (req: Request, res: Response) => {
   ]);
 
   res.render("device-type", {
+    addContactHref: `${deviceTypePath}/add-contact`,
     breadcrumbs,
     deviceTypePath,
     gmdnTerm,
@@ -98,6 +99,7 @@ export const renderDeviceType = async (req: Request, res: Response) => {
     suppliers,
     trustData,
     trustsHref: `${deviceTypePath}/trusts`,
+    userDoesNotHaveContactAdded: true, // TODO: Implement contact status logic
   });
 };
 
@@ -360,9 +362,11 @@ const renderSupplierPage = async (
 
   res.render("device-type/supplier", {
     ...supplierPage,
+    addContactHref: `${supplierPath}/add-contact${searchQueryString}`,
     relatedTrustsHref: `${supplierPath}/related-trusts${searchQueryString}`,
     trustData,
     trustsHref: `${supplierPath}/trusts${searchQueryString}`,
+    userDoesNotHaveContactAdded: true, // TODO: Implement contact status logic
   });
 };
 
