@@ -164,6 +164,25 @@ INSERT INTO app.users (id, username, password_hash, given_name, last_name) VALUE
 INSERT INTO app.organisation_user (organisation_id, user_id) VALUES
   (3, 1);
 
+-- The seed user as a contact, once on a branded device and once at Supplier +
+-- Device Type level, so the "Add me as a contact" button is hidden on:
+--   the Heart Pro product page (but not Aorta Solutions' heart rate monitors)
+--   Praxis & Co's cruciate-retaining total knees (but not Praxis Total Knee)
+INSERT INTO "app"."contacts" ("contact_id","title","given_name","surname","email","phone_no","role","user_id") VALUES
+ (11,NULL,'Johnny','Test','test@example.com',NULL,'Procurement Lead, Barts Health',1);
+
+INSERT INTO "app"."evidence" (evidence_id, created_at, modified_at, assessment_date, assessment_date_desc, rating, rating_type, organisation_id, procured, scale, ward_department, summary, type_of_evidence_id) VALUES
+       (20001, '2026-12-03 09:00:00', NULL, NULL, NULL, NULL, NULL, 3, NULL, NULL, NULL, NULL, 8),
+       (20002, '2026-12-03 09:00:00', NULL, NULL, NULL, NULL, NULL, 3, NULL, NULL, NULL, NULL, 8);
+
+INSERT INTO "app"."evidence_contacts" ("evidence_id","contact_id","discuss_implementation","discuss_training","discuss_outcomes","discuss_pharmacy_integration","discuss_business_case","discuss_real_world_use","discuss_ehr_integration") VALUES
+ (20001,11,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE),
+ (20002,11,FALSE,FALSE,TRUE,FALSE,TRUE,FALSE,FALSE);
+
+INSERT INTO "app"."aggregation_evidence" ("aggregation_id","evidence_id","manufacturer_id","gmdn_code") VALUES
+ (7,20001,13455,35198), -- Heart Pro, Aorta Solutions, Heart rate monitor
+ (NULL,20002,91326,33665); -- Praxis & Co, Cruciate-retaining total knee prosthesis
+
 -- Update sequences for tables that were missing identity columns
 SELECT setval(pg_get_serial_sequence('"app"."contacts"', 'contact_id'), COALESCE((SELECT MAX("contact_id") FROM "app"."contacts"), 1));
 SELECT setval(pg_get_serial_sequence('"app"."document_type"', 'type_of_doc_id'), COALESCE((SELECT MAX("type_of_doc_id") FROM "app"."document_type"), 1));

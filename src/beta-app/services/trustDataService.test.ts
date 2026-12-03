@@ -97,7 +97,7 @@ describe("Trust data service", () => {
       // Heart Pro and Pacemaker have the same term, Aorta BP Monitor a related one
       expect(related).toMatchObject({
         contractCount: 3,
-        peopleCount: 10,
+        peopleCount: 11,
         trustCount: 9,
       });
     });
@@ -221,7 +221,7 @@ describe("Trust data service", () => {
           (card) => card.organisationName === "Barts Health NHS Trust",
         ),
       ).toEqual({
-        contactCount: 1,
+        contactCount: 2,
         organisationId: expect.any(Number) as number,
         organisationName: "Barts Health NHS Trust",
         procured: true,
