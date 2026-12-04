@@ -281,6 +281,7 @@ export const getTrustExperienceForAggregation = async (
         "c.role",
         "c.email",
         "c.phoneNo",
+        "c.userId",
       ])
       .where("ec.evidenceId", "in", evidenceIds)
       .orderBy("c.surname", "asc")
@@ -345,6 +346,7 @@ export const getTrustExperienceForAggregation = async (
       happyToDiscuss: discussTopics
         .filter(([key]) => rows.some((row) => row[key]))
         .map(([, label]) => label),
+      isCurrentUser: userId !== undefined && contact.userId === userId,
       markedUseful: Number(useful?.markedCount ?? 0) > 0,
       name: [contact.title, contact.givenName, contact.surname]
         .filter(Boolean)

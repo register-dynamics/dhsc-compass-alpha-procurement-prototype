@@ -13,7 +13,7 @@ import { getContractWithRef } from "../services/atamisService.js";
 import {
   addUserAsContact,
   ContactScope,
-  getAddContactState,
+  getContactState,
   userHasContactForDeviceTypeAndSupplier,
 } from "../services/evidenceService.js";
 import {
@@ -435,7 +435,7 @@ const renderAddContactPage: AddContactHandler = async (
 ) => {
   const { addContactHref, name, scope, supplierHref } =
     getSupplierAddContact(supplierPage);
-  const { contact, isContact, organisation } = await getAddContactState(
+  const { contact, isContact, organisation } = await getContactState(
     userId,
     scope,
   );
@@ -467,7 +467,7 @@ const renderAddContactDonePage: AddContactHandler = async (
   userId,
 ) => {
   const { name, scope, supplierHref } = getSupplierAddContact(supplierPage);
-  const { isContact } = await getAddContactState(userId, scope);
+  const { isContact } = await getContactState(userId, scope);
 
   // Only once they're a contact
   if (!isContact) {

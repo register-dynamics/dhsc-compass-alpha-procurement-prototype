@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   postMarkUseful,
   postProductAddContact,
+  postProductRemoveContact,
   postUnmarkUseful,
   renderProduct,
   renderProductAddContact,
@@ -42,6 +43,7 @@ const {
   getSupplierInCategoryMock,
   getSupplierInSearchMock,
   getTrustExperienceForAggregationMock,
+  removeUserAsContactMock,
   userHasContactForAggregationMock,
 } = vi.hoisted(() => ({
   addUserAsContactMock: vi.fn(),
@@ -51,6 +53,7 @@ const {
   getSupplierInCategoryMock: vi.fn(),
   getSupplierInSearchMock: vi.fn(),
   getTrustExperienceForAggregationMock: vi.fn(),
+  removeUserAsContactMock: vi.fn(),
   userHasContactForAggregationMock: vi.fn(),
 }));
 
@@ -62,6 +65,7 @@ vi.mock("../services/productsService.js", async (importOriginal) => ({
 
 vi.mock("../services/evidenceService.js", () => ({
   addUserAsContact: addUserAsContactMock,
+  removeUserAsContact: removeUserAsContactMock,
   userHasContactForAggregation: userHasContactForAggregationMock,
 }));
 
@@ -137,6 +141,7 @@ describe("Product controller", () => {
     getContractsForTrustAndProductMock.mockReset();
     userHasContactForAggregationMock.mockReset();
     addUserAsContactMock.mockReset();
+    removeUserAsContactMock.mockReset();
 
     countMock.mockReturnValue({
       as: vi.fn().mockReturnValue("totalUsefulCount"),
@@ -248,7 +253,11 @@ describe("Product controller", () => {
 
     const render = vi.fn();
     await renderProduct(
-      { params: productParams, query: { q: "pump" } } as unknown as Request,
+      {
+        params: productParams,
+        query: { q: "pump" },
+        session: {},
+      } as unknown as Request,
       { render } as unknown as Response,
     );
 
@@ -307,6 +316,7 @@ describe("Product controller", () => {
         {
           params: productParams,
           query: {},
+          session: {},
           user: { id: 12 },
         } as unknown as Request,
         { render } as unknown as Response,
@@ -341,6 +351,7 @@ describe("Product controller", () => {
       {
         params: { ...productParams, categoryId: "7" },
         query: {},
+        session: {},
       } as unknown as Request,
       { render } as unknown as Response,
     );
@@ -446,6 +457,7 @@ describe("Product controller", () => {
         },
       ],
       contracts,
+      removeContactHref: "/device-type/40/supplier/3/product/21/remove-contact",
       supplierName: "Acme Medical",
       trustExperience,
     });
@@ -746,6 +758,93 @@ describe("Product controller", () => {
           manufacturerId: 3,
         });
         expect(redirect).toHaveBeenCalledWith(location);
+      },
+    );
+  });
+
+  describe("remove contact pages", () => {
+    const productPath = "/device-type/40/supplier/3/product/21";
+
+    const signedIn = (session: Record<string, unknown> = {}) =>
+      ({
+        params: productParams,
+        query: { q: "pump" },
+        session,
+        user: { id: 56 },
+      }) as unknown as Request;
+
+    beforeEach(() => {
+      getSupplierInSearchMock.mockResolvedValue(
+        supplierPage({ searchQueryString: "?q=pump" }),
+      );
+      getAggregationWithIdMock.mockResolvedValue(pumpAggregation());
+    });
+
+    it("POST /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId/remove-contact sends the user back to the product to say they've been removed", async () => {
+      removeUserAsContactMock.mockResolvedValue(true);
+      const req = signedIn();
+      const redirect = vi.fn();
+
+      await postProductRemoveContact(req, {
+        redirect,
+      } as unknown as Response);
+
+      expect(removeUserAsContactMock).toHaveBeenCalledWith(56, {
+        aggregationId: 21,
+        gmdnCode: 40,
+        manufacturerId: 3,
+      });
+      expect(req.session.removedContact).toEqual({
+        name: "Pump",
+        pageHref: `${productPath}?q=pump`,
+      });
+      expect(redirect).toHaveBeenCalledWith(`${productPath}?q=pump`);
+    });
+
+    it("POST /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId/remove-contact says nothing if the user wasn't a contact", async () => {
+      removeUserAsContactMock.mockResolvedValue(false);
+      const req = signedIn();
+      const redirect = vi.fn();
+
+      await postProductRemoveContact(req, {
+        redirect,
+      } as unknown as Response);
+
+      expect(req.session.removedContact).toBeUndefined();
+      expect(redirect).toHaveBeenCalledWith(`${productPath}?q=pump`);
+    });
+
+    it.each([
+      ["the product", `${productPath}?q=pump`, "Pump"],
+      ["another page", "/device-type/40/supplier/3/product/22", undefined],
+    ])(
+      "GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId says once that the user was removed as a contact for %s",
+      async (_, pageHref, removedContactName) => {
+        getProductTrustDataMock.mockResolvedValue({
+          exact: {
+            contractCount: 0,
+            documentCounts: [],
+            peopleCount: 0,
+            trustCount: 0,
+          },
+          related: {
+            contractCount: 0,
+            documentCounts: [],
+            peopleCount: 0,
+            trustCount: 0,
+          },
+        });
+        userHasContactForAggregationMock.mockResolvedValue(false);
+        const req = signedIn({ removedContact: { name: "Pump", pageHref } });
+        const render = vi.fn();
+
+        await renderProduct(req, { render } as unknown as Response);
+
+        expect(render).toHaveBeenCalledWith(
+          "product",
+          expect.objectContaining({ removedContactName }),
+        );
+        expect(req.session.removedContact).toBeUndefined();
       },
     );
   });

@@ -85,7 +85,12 @@
                 {% call card({
                     heading: person.name,
                     headingLevel: 3,
-                    headingClasses: "nhsuk-heading-s"
+                    headingClasses: "nhsuk-heading-s",
+                    actions: {
+                        items: [
+                            { text: "Remove", href: removeContactHref, visuallyHiddenText: "yourself as a contact" }
+                        ]
+                    } if person.isCurrentUser
                 }) %}
                 {{ summaryList({ classes: "nhsuk-u-margin-bottom-0", rows: rows }) }}
                 {% endcall %}

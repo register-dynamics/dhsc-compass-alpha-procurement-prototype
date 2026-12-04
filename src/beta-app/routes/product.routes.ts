@@ -4,6 +4,8 @@ import {
   postMarkUseful,
   postProductAddContact,
   postProductAddContactInCategory,
+  postProductRemoveContact,
+  postProductRemoveContactInCategory,
   postUnmarkUseful,
   renderProduct,
   renderProductAddContact,
@@ -15,6 +17,8 @@ import {
   renderProductRelatedContractInCategory,
   renderProductRelatedTrusts,
   renderProductRelatedTrustsInCategory,
+  renderProductRemoveContact,
+  renderProductRemoveContactInCategory,
   renderProductTrustExperience,
   renderProductTrustExperienceInCategory,
   renderProductTrusts,
@@ -120,6 +124,26 @@ const routeDefinitions: RouteDefinition[] = [
     handler: renderProductAddContactDoneInCategory,
     method: "get",
     path: `${categoryProductPath}/add-contact/done`,
+  },
+  {
+    handler: renderProductRemoveContact,
+    method: "get",
+    path: `${searchProductPath}/remove-contact`,
+  },
+  {
+    handler: postProductRemoveContact,
+    method: "post",
+    path: `${searchProductPath}/remove-contact`,
+  },
+  {
+    handler: renderProductRemoveContactInCategory,
+    method: "get",
+    path: `${categoryProductPath}/remove-contact`,
+  },
+  {
+    handler: postProductRemoveContactInCategory,
+    method: "post",
+    path: `${categoryProductPath}/remove-contact`,
   },
 ];
 

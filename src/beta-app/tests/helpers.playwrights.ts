@@ -1,8 +1,20 @@
 import { expect, Page } from "@playwright/test";
 
 import { db } from "../database/client.js";
-import { ContactScope } from "../services/evidenceService.js";
+import { addUserAsContact, ContactScope } from "../services/evidenceService.js";
 import { testUser } from "./helpers.js";
+
+// As if the test user had added themselves as a contact in the scope
+export async function addTestUserAsContact(scope: ContactScope) {
+  const user = await db
+    .withSchema("app")
+    .selectFrom("users")
+    .select("id")
+    .where("username", "=", testUser.username)
+    .executeTakeFirstOrThrow();
+
+  await addUserAsContact(user.id, scope);
+}
 
 // Undoes the test user adding themselves as a contact in the scope: takes
 // them off its evidence, then deletes evidence left with no contacts or
