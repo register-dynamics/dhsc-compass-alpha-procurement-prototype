@@ -1,0 +1,39 @@
+{% extends "layouts/base.html" %}
+
+{% from "back-link/macro.njk" import backLink %}
+{% from "button/macro.njk" import button %}
+
+{% set pageName = "Remove yourself as a contact for " + name %}
+{% set mainClasses = "nhsuk-main-wrapper--s" %}
+
+{% block beforeContent %}
+  {{ backLink({
+    href: pageHref,
+    text: "Back"
+  }) }}
+{% endblock %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <h1 class="nhsuk-heading-l">{{ pageName }}</h1>
+
+    <p>Other NHS trusts will no longer see your details on this device.</p>
+
+    <p>You can add yourself again later.</p>
+
+    <form action="{{ removeContactHref }}" method="post" novalidate>
+      {{ button({
+        text: "Confirm and remove me as a contact",
+        preventDoubleClick: true
+      }) }}
+    </form>
+
+    <p><a href="{{ pageHref }}">Cancel</a></p>
+
+  </div>
+</div>
+
+{% endblock %}

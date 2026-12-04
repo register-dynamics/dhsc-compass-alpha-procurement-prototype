@@ -6,8 +6,9 @@ import { Database } from "../database/types.js";
 import {
   addUserAsContactInTransaction,
   ContactScope,
-  getAddContactState,
+  getContactState,
   getOrganisationForUser,
+  removeUserAsContactInTransaction,
   userHasContactForAggregation,
   userHasContactForDeviceTypeAndSupplier,
 } from "./evidenceService.js";
@@ -110,6 +111,14 @@ const getUsersEvidence = async (trx: Transaction<Database>, userId: number) =>
     .orderBy("e.evidenceId")
     .execute();
 
+const evidenceExists = async (trx: Transaction<Database>, evidenceId: number) =>
+  (await trx
+    .withSchema("app")
+    .selectFrom("evidence")
+    .select("evidenceId")
+    .where("evidenceId", "=", evidenceId)
+    .executeTakeFirst()) !== undefined;
+
 const countEvidence = async (trx: Transaction<Database>) =>
   Number(
     (
@@ -160,9 +169,9 @@ describe("Evidence service", () => {
     });
   });
 
-  describe("getAddContactState", () => {
+  describe("getContactState", () => {
     it("uses the user's contact and trust", async () => {
-      expect(await getAddContactState(seedUserId, heartPro)).toEqual({
+      expect(await getContactState(seedUserId, heartPro)).toEqual({
         contact: {
           email: "test@example.com",
           givenName: "Johnny",
@@ -177,11 +186,11 @@ describe("Evidence service", () => {
     });
 
     it("says whether the user is a contact in the scope", async () => {
-      expect((await getAddContactState(seedUserId, pacemaker)).isContact).toBe(
+      expect((await getContactState(seedUserId, pacemaker)).isContact).toBe(
         false,
       );
       expect(
-        (await getAddContactState(seedUserId, praxisTotalKnees)).isContact,
+        (await getContactState(seedUserId, praxisTotalKnees)).isContact,
       ).toBe(true);
     });
   });
@@ -315,6 +324,94 @@ describe("Evidence service", () => {
           ),
         ).toBe(false);
         expect(await getUsersEvidence(trx, seedUserId)).toEqual(evidenceBefore);
+      });
+    });
+  });
+
+  describe("removeUserAsContactInTransaction", () => {
+    it("takes the user off their card, deleting it once there's nothing on it", async () => {
+      await inRolledBackTransaction(async (trx) => {
+        expect(
+          await removeUserAsContactInTransaction(trx, seedUserId, heartPro),
+        ).toBe(true);
+
+        expect(await getUsersEvidence(trx, seedUserId)).not.toContainEqual(
+          expect.objectContaining({ aggregationId: 7 }),
+        );
+        // Barts' card for Heart Pro alone. Its business case stays.
+        expect(await evidenceExists(trx, 20001)).toBe(false);
+        expect(await evidenceExists(trx, 9123)).toBe(true);
+        // Their contact is kept for next time
+        const contact = await trx
+          .withSchema("app")
+          .selectFrom("contacts")
+          .select("contactId")
+          .where("userId", "=", seedUserId)
+          .executeTakeFirst();
+        expect(contact).toEqual({ contactId: 11 });
+      });
+    });
+
+    it("keeps a card with someone else still on it", async () => {
+      await inRolledBackTransaction(async (trx) => {
+        const userId = await createUser(trx);
+        await addUserAsContactInTransaction(trx, userId, barts, heartPro);
+
+        await removeUserAsContactInTransaction(trx, userId, heartPro);
+
+        expect(await getUsersEvidence(trx, userId)).toEqual([]);
+        expect(await getUsersEvidence(trx, seedUserId)).toContainEqual(
+          expect.objectContaining({ aggregationId: 7, evidenceId: 20001 }),
+        );
+      });
+    });
+
+    it("takes the user off their card for the Supplier + Device Type", async () => {
+      await inRolledBackTransaction(async (trx) => {
+        await removeUserAsContactInTransaction(
+          trx,
+          seedUserId,
+          praxisTotalKnees,
+        );
+
+        expect(await getUsersEvidence(trx, seedUserId)).not.toContainEqual(
+          expect.objectContaining({ evidenceId: 20002 }),
+        );
+        expect(await evidenceExists(trx, 20002)).toBe(false);
+      });
+    });
+
+    it("lets the user add themselves again", async () => {
+      await inRolledBackTransaction(async (trx) => {
+        const userId = await createUser(trx);
+        await addUserAsContactInTransaction(trx, userId, barts, pacemaker);
+        await removeUserAsContactInTransaction(trx, userId, pacemaker);
+
+        expect(
+          await addUserAsContactInTransaction(trx, userId, barts, pacemaker),
+        ).toBe(true);
+      });
+    });
+
+    it("changes nothing if the user isn't a contact there", async () => {
+      await inRolledBackTransaction(async (trx) => {
+        const evidenceBefore = await countEvidence(trx);
+        const usersEvidenceBefore = await getUsersEvidence(trx, seedUserId);
+
+        expect(
+          await removeUserAsContactInTransaction(trx, seedUserId, pacemaker),
+        ).toBe(false);
+        expect(
+          await removeUserAsContactInTransaction(
+            trx,
+            seedUserId,
+            aortaHeartRateMonitors,
+          ),
+        ).toBe(false);
+        expect(await countEvidence(trx)).toBe(evidenceBefore);
+        expect(await getUsersEvidence(trx, seedUserId)).toEqual(
+          usersEvidenceBefore,
+        );
       });
     });
   });

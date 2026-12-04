@@ -31,19 +31,21 @@ const toScopeFilter = ({
 
 const GENERIC_EVIDENCE_TYPE_ID = 8;
 
-// Evidence added at Supplier + Device Type level is only found from that
-// scope, not from one of the supplier's branded devices of the type
-const userHasContactInScope = async (
+// The evidence in the scope the user is a contact on, as each of their
+// contacts. Evidence added at Supplier + Device Type level is only found from
+// that scope, not from one of the supplier's branded devices of the type.
+const getUsersEvidenceInScope = async (
   executor: Executor,
   userId: number,
   filter: ScopeFilter,
-): Promise<boolean> => {
-  const result = await executor
+) =>
+  await executor
     .withSchema("app")
     .selectFrom("aggregation_evidence as ae")
     .innerJoin("evidence_contacts as ec", "ec.evidenceId", "ae.evidenceId")
     .innerJoin("contacts as c", "c.contactId", "ec.contactId")
-    .select(sql<number>`1`.as("exists"))
+    .select(["ec.evidenceId", "ec.contactId"])
+    .distinct()
     .$call((qb) =>
       filter.aggregationId === null
         ? qb
@@ -53,10 +55,24 @@ const userHasContactInScope = async (
         : qb.where("ae.aggregationId", "=", filter.aggregationId),
     )
     .where("c.userId", "=", userId)
-    .limit(1)
-    .executeTakeFirst();
+    .execute();
 
-  return result !== undefined;
+const userHasContactInScope = async (
+  executor: Executor,
+  userId: number,
+  filter: ScopeFilter,
+): Promise<boolean> =>
+  (await getUsersEvidenceInScope(executor, userId, filter)).length > 0;
+
+// Holds until the transaction ends, so a double submit can't add or remove
+// the user twice
+const lockUsersContacts = async (
+  trx: Transaction<Database>,
+  userId: number,
+) => {
+  await sql`SELECT pg_advisory_xact_lock(hashtext('user-contacts'), ${userId})`.execute(
+    trx,
+  );
 };
 
 export const userHasContactForAggregation = (
@@ -128,13 +144,9 @@ const getContactDetailsForUser = async (userId: number) => {
   };
 };
 
-// For the add contact pages: whether the user is already a contact in the
-// scope, the details they'd be added with, and the organisation they'd be
-// added for
-export const getAddContactState = async (
-  userId: number,
-  scope: ContactScope,
-) => {
+// For the add and remove contact pages: whether the user is a contact in the
+// scope, the details they'd be added with, and the organisation they act for
+export const getContactState = async (userId: number, scope: ContactScope) => {
   const [contact, isContact, organisation] = await Promise.all([
     getContactDetailsForUser(userId),
     userHasContactInScope(db, userId, toScopeFilter(scope)),
@@ -258,11 +270,7 @@ export const addUserAsContactInTransaction = async (
   organisationId: number,
   scope: ContactScope,
 ): Promise<boolean> => {
-  // Holds until the transaction ends, so a double submit can't make a second
-  // contact or piece of evidence
-  await sql`SELECT pg_advisory_xact_lock(hashtext('add-user-as-contact'), ${userId})`.execute(
-    trx,
-  );
+  await lockUsersContacts(trx, userId);
 
   if (await userHasContactInScope(trx, userId, toScopeFilter(scope))) {
     return false;
@@ -306,3 +314,95 @@ export const addUserAsContact = async (
       addUserAsContactInTransaction(trx, userId, organisationId, scope),
     );
 };
+
+// Takes the user off the evidence they're a contact on in the scope, keeping
+// their contact for next time. Evidence that leaves with nothing on it, as
+// addUserAsContact makes, is deleted, so their trust is no longer counted for
+// it. Returns false, changing nothing, if they're not a contact there.
+//
+// Evidence can be linked to more than 1 device, and the user comes off it
+// for all of them.
+//
+// Takes a transaction so tests can roll it back. Use removeUserAsContact.
+export const removeUserAsContactInTransaction = async (
+  trx: Transaction<Database>,
+  userId: number,
+  scope: ContactScope,
+): Promise<boolean> => {
+  await lockUsersContacts(trx, userId);
+
+  const links = await getUsersEvidenceInScope(
+    trx,
+    userId,
+    toScopeFilter(scope),
+  );
+
+  if (links.length === 0) {
+    return false;
+  }
+
+  const evidenceIds = [...new Set(links.map(({ evidenceId }) => evidenceId))];
+
+  await trx
+    .withSchema("app")
+    .deleteFrom("evidence_contacts")
+    .where("evidenceId", "in", evidenceIds)
+    .where("contactId", "in", [
+      ...new Set(links.map(({ contactId }) => contactId)),
+    ])
+    .execute();
+
+  const emptyEvidenceIds = (
+    await trx
+      .withSchema("app")
+      .selectFrom("evidence as e")
+      .select("e.evidenceId")
+      .where("e.evidenceId", "in", evidenceIds)
+      .where("e.typeOfEvidenceId", "=", GENERIC_EVIDENCE_TYPE_ID)
+      .where((eb) =>
+        eb.and([
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("evidence_contacts as ec")
+                .select("ec.evidenceId")
+                .whereRef("ec.evidenceId", "=", "e.evidenceId"),
+            ),
+          ),
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("documents as d")
+                .select("d.evidenceId")
+                .whereRef("d.evidenceId", "=", "e.evidenceId"),
+            ),
+          ),
+        ]),
+      )
+      .execute()
+  ).map(({ evidenceId }) => evidenceId);
+
+  if (emptyEvidenceIds.length > 0) {
+    // Its useful marks go with its links
+    await trx
+      .withSchema("app")
+      .deleteFrom("aggregation_evidence")
+      .where("evidenceId", "in", emptyEvidenceIds)
+      .execute();
+    await trx
+      .withSchema("app")
+      .deleteFrom("evidence")
+      .where("evidenceId", "in", emptyEvidenceIds)
+      .execute();
+  }
+
+  return true;
+};
+
+export const removeUserAsContact = (
+  userId: number,
+  scope: ContactScope,
+): Promise<boolean> =>
+  db
+    .transaction()
+    .execute((trx) => removeUserAsContactInTransaction(trx, userId, scope));

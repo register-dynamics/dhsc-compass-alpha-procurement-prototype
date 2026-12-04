@@ -13,7 +13,8 @@ import {
 } from "../services/atamisService.js";
 import {
   addUserAsContact,
-  getAddContactState,
+  getContactState,
+  removeUserAsContact,
   userHasContactForAggregation,
 } from "../services/evidenceService.js";
 import {
@@ -58,6 +59,7 @@ interface ProductRoute {
   // relatedTrustsHref without the search query string. Its contracts' pages
   // are beneath it.
   relatedTrustsPath: string;
+  removeContactHref: string;
   // The search the product was reached from, to keep on every link
   searchQueryString: string;
   supplierHref?: string;
@@ -135,6 +137,7 @@ const getProductRoute = (
     productHref: `${productPath}${searchQueryString}`,
     relatedTrustsHref: `${relatedTrustsPath}${searchQueryString}`,
     relatedTrustsPath,
+    removeContactHref: `${productPath}/remove-contact${searchQueryString}`,
     searchQueryString,
     supplierHref,
     supplierName: supplier.manOrganisationName,
@@ -193,12 +196,27 @@ const getProductFromRequest = async (
   return { key: pageKey, route };
 };
 
+// After the user removes themselves as a contact, a banner on the page
+// they're sent back to says so, once
+const takeRemovedContactName = (req: Request, pageHref: string) => {
+  const { removedContact } = req.session;
+
+  if (!removedContact) {
+    return undefined;
+  }
+
+  delete req.session.removedContact;
+
+  return removedContact.pageHref === pageHref ? removedContact.name : undefined;
+};
+
 const renderProductPage = async (
+  req: Request,
   res: Response,
   key: ProductPageKey,
   route: ProductRoute,
-  userId: number | undefined,
 ) => {
+  const userId = req.user?.id;
   const [trustData, userHasContact] = await Promise.all([
     getProductTrustData(toProductScope(key)),
     userId === undefined
@@ -220,6 +238,7 @@ const renderProductPage = async (
     deviceTypeHref: route.deviceTypeHref,
     productAggregation,
     relatedTrustsHref: route.relatedTrustsHref,
+    removedContactName: takeRemovedContactName(req, route.productHref),
     supplierHref: route.supplierHref,
     trustsHref: route.trustsHref,
     userDoesNotHaveContactAdded: !userHasContact,
@@ -230,7 +249,7 @@ export const renderProduct = async (req: Request, res: Response) => {
   const product = await getProductFromRequest(req, res, getSearchProductRoute);
 
   if (product) {
-    await renderProductPage(res, product.key, product.route, req.user?.id);
+    await renderProductPage(req, res, product.key, product.route);
   }
 };
 
@@ -242,23 +261,25 @@ export const renderProductInCategory = async (req: Request, res: Response) => {
   );
 
   if (product) {
-    await renderProductPage(res, product.key, product.route, req.user?.id);
+    await renderProductPage(req, res, product.key, product.route);
   }
 };
 
-type AddContactHandler = (
+// Adding and removing the user as a contact for the branded device
+type ContactHandler = (
   res: Response,
   product: { key: ProductPageKey; route: ProductRoute },
   userId: number,
+  req: Request,
 ) => Promise<void>;
 
-const addContactHandler =
+const contactHandler =
   (
     getRoute: (
       req: Request,
       key: ProductKey,
     ) => Promise<ProductRoute | undefined>,
-    handle: AddContactHandler,
+    handle: ContactHandler,
   ) =>
   async (req: Request, res: Response) => {
     const userId = req.user?.id;
@@ -270,16 +291,16 @@ const addContactHandler =
     const product = await getProductFromRequest(req, res, getRoute);
 
     if (product) {
-      await handle(res, product, userId);
+      await handle(res, product, userId, req);
     }
   };
 
-const renderAddContactPage: AddContactHandler = async (
+const renderAddContactPage: ContactHandler = async (
   res,
   { key, route },
   userId,
 ) => {
-  const { contact, isContact, organisation } = await getAddContactState(
+  const { contact, isContact, organisation } = await getContactState(
     userId,
     toProductScope(key),
   );
@@ -298,18 +319,18 @@ const renderAddContactPage: AddContactHandler = async (
   });
 };
 
-const addContact: AddContactHandler = async (res, { key, route }, userId) => {
+const addContact: ContactHandler = async (res, { key, route }, userId) => {
   const added = await addUserAsContact(userId, toProductScope(key));
 
   res.redirect(added ? route.addContactDoneHref : route.productHref);
 };
 
-const renderAddContactDonePage: AddContactHandler = async (
+const renderAddContactDonePage: ContactHandler = async (
   res,
   { key, route },
   userId,
 ) => {
-  const { isContact, organisation } = await getAddContactState(
+  const { isContact, organisation } = await getContactState(
     userId,
     toProductScope(key),
   );
@@ -326,32 +347,72 @@ const renderAddContactDonePage: AddContactHandler = async (
   });
 };
 
-export const renderProductAddContact = addContactHandler(
+const renderRemoveContactPage: ContactHandler = async (
+  res,
+  { key, route },
+  userId,
+) => {
+  const { isContact, organisation } = await getContactState(
+    userId,
+    toProductScope(key),
+  );
+
+  // The link is only on their own card, but the URL still works
+  if (!isContact) {
+    res.redirect(route.productHref);
+    return;
+  }
+
+  res.render("remove-contact/index", {
+    name: key.aggregationName,
+    // Their card, on their trust's page
+    pageHref: route.getTrustHref(organisation.organisationId),
+    removeContactHref: route.removeContactHref,
+  });
+};
+
+const removeContact: ContactHandler = async (
+  res,
+  { key, route },
+  userId,
+  req,
+) => {
+  if (await removeUserAsContact(userId, toProductScope(key))) {
+    req.session.removedContact = {
+      name: key.aggregationName,
+      pageHref: route.productHref,
+    };
+  }
+
+  res.redirect(route.productHref);
+};
+
+export const renderProductAddContact = contactHandler(
   getSearchProductRoute,
   renderAddContactPage,
 );
 
-export const renderProductAddContactInCategory = addContactHandler(
+export const renderProductAddContactInCategory = contactHandler(
   getCategoryProductRoute,
   renderAddContactPage,
 );
 
-export const postProductAddContact = addContactHandler(
+export const postProductAddContact = contactHandler(
   getSearchProductRoute,
   addContact,
 );
 
-export const postProductAddContactInCategory = addContactHandler(
+export const postProductAddContactInCategory = contactHandler(
   getCategoryProductRoute,
   addContact,
 );
 
-export const renderProductAddContactDone = addContactHandler(
+export const renderProductAddContactDone = contactHandler(
   getSearchProductRoute,
   renderAddContactDonePage,
 );
 
-export const renderProductAddContactDoneInCategory = addContactHandler(
+export const renderProductAddContactDoneInCategory = contactHandler(
   getCategoryProductRoute,
   renderAddContactDonePage,
 );
@@ -686,6 +747,7 @@ const renderProductTrustExperiencePage = async (
       },
     ],
     contracts,
+    removeContactHref: route.removeContactHref,
     supplierName: route.supplierName,
     trustExperience,
   });
@@ -726,3 +788,23 @@ export const renderProductTrustExperienceInCategory = async (
     );
   }
 };
+
+export const renderProductRemoveContact = contactHandler(
+  getSearchProductRoute,
+  renderRemoveContactPage,
+);
+
+export const renderProductRemoveContactInCategory = contactHandler(
+  getCategoryProductRoute,
+  renderRemoveContactPage,
+);
+
+export const postProductRemoveContact = contactHandler(
+  getSearchProductRoute,
+  removeContact,
+);
+
+export const postProductRemoveContactInCategory = contactHandler(
+  getCategoryProductRoute,
+  removeContact,
+);

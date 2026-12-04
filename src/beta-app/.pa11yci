@@ -53,6 +53,8 @@
     "http://localhost:3001/category/9990/device-type/35198/supplier/13455/product/13/related-trusts/contract/FAKE0019",
     "http://localhost:3001/category/9990/device-type/35198/supplier/13455/product/7/add-contact/done",
     "http://localhost:3001/category/9990/device-type/35198/supplier/13455/product/9/add-contact",
+    "http://localhost:3001/category/9990/device-type/35198/supplier/13455/product/7/remove-contact",
+    "http://localhost:3001/category/9990/device-type/35198/supplier/13455/product/7/trust/3",
     "http://localhost:3001/category/9990/device-type/35198/supplier/13455/related-trusts/contract/FAKE0019",
     "http://localhost:3001/dashboard",
     "http://localhost:3001/device-type/14035/supplier/65283",

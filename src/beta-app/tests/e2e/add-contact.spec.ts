@@ -1,6 +1,10 @@
 import { expect, Locator, Page, test } from "@playwright/test";
 
-import { removeTestUserAsContact, signIn } from "../helpers.playwrights.js";
+import {
+  addTestUserAsContact,
+  removeTestUserAsContact,
+  signIn,
+} from "../helpers.playwrights.js";
 
 // The test user is at Barts. Each test that adds them as a contact uses a
 // supplier no other test does, as tests run in parallel and the counts
@@ -206,6 +210,60 @@ test.describe("adding yourself as a contact for a supplier's devices of a type",
     // The page can't be used again
     await page.goto(`${supplierPath}/add-contact`);
     await expect(page).toHaveURL(supplierPath);
+  });
+});
+
+test.describe("removing yourself as a contact for a branded device", () => {
+  // Barts has no evidence for any of Beta Healthcare Solutions' devices
+  const productPath = "/device-type/14451/supplier/44622/product/12";
+  const scope = { aggregationId: 12, gmdnCode: 14451, manufacturerId: 44622 };
+  const removedBanner = (page: Page) =>
+    page.getByText("You have been removed as a contact for BetaPlex 4000");
+
+  test.beforeEach(async () => {
+    await removeTestUserAsContact(scope);
+  });
+
+  test.afterEach(async () => {
+    await removeTestUserAsContact(scope);
+  });
+
+  test("takes the user and their trust's empty card off the device", async ({
+    page,
+  }) => {
+    await page.goto(productPath);
+    const productCard = trustDataCard(page, "experience with BetaPlex 4000");
+    const before = await getCounts(productCard);
+
+    await addTestUserAsContact(scope);
+
+    await page.goto(`${productPath}/trust/3`);
+    await page
+      .getByRole("link", { name: "Remove yourself as a contact (Johnny Test)" })
+      .click();
+
+    await expect(page).toHaveURL(`${productPath}/remove-contact`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Remove yourself as a contact for BetaPlex 4000",
+    );
+
+    await page
+      .getByRole("button", { name: "Confirm and remove me as a contact" })
+      .click();
+
+    // Barts had nothing else on the device, so isn't counted any more
+    await expect(page).toHaveURL(productPath);
+    await expect(removedBanner(page)).toBeVisible();
+    await expectCounts(productCard, before);
+    await expect(addContactButton(page)).toBeVisible();
+
+    // The banner is only shown once
+    await page.reload();
+    await expect(removedBanner(page)).toHaveCount(0);
+
+    // The page can't be used again
+    await page.goto(`${productPath}/remove-contact`);
+    await expect(page).toHaveURL(productPath);
   });
 });
 

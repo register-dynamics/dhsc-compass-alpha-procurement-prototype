@@ -37,4 +37,7 @@ export interface TrustExperiencePerson {
 
   usefulCount: number;
   markedUseful: boolean;
+
+  // Whether it's the signed in user, who can remove themselves
+  isCurrentUser: boolean;
 }

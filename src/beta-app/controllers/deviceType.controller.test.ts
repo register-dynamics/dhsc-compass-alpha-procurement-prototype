@@ -860,6 +860,55 @@ describe("Device type controller", () => {
       expect((await get(`${path}/add-contact`)).status).toBe(404);
       expect((await post(`${path}/add-contact`)).status).toBe(404);
       expect((await get(`${path}/add-contact/done`)).status).toBe(404);
+      expect((await get(`${path}/remove-contact`)).status).toBe(404);
+      expect((await post(`${path}/remove-contact`)).status).toBe(404);
+    });
+
+    it("GET a trust's page for a product lets the user remove themselves from their card", async () => {
+      const response = await get(`${heartProPath}/trust/3`);
+
+      expect(response.status).toBe(200);
+      expect(response.text).toContain(`href="${heartProPath}/remove-contact"`);
+      expect(response.text).toContain(
+        'Remove<span class="nhsuk-u-visually-hidden"> yourself as a contact (Johnny Test)</span>',
+      );
+    });
+
+    it("GET another trust's page for a product has nothing to remove", async () => {
+      // Northumbria
+      const response = await get(`${heartProPath}/trust/7`);
+
+      expect(response.status).toBe(200);
+      expect(response.text).not.toContain("/remove-contact");
+    });
+
+    it("GET a product's remove contact page goes back to the user's card", async () => {
+      const response = await get(`${heartProPath}/remove-contact`);
+
+      expect(response.status).toBe(200);
+      expect(response.text).toContain(
+        "Remove yourself as a contact for Heart Pro",
+      );
+      expect(response.text).toContain(`href="${heartProPath}/trust/3"`);
+      expect(response.text).toContain(
+        `action="${heartProPath}/remove-contact"`,
+      );
+    });
+
+    it("GET a product's remove contact page sends a user who isn't a contact back", async () => {
+      const response = await get(`${pacemakerPath}/remove-contact`);
+
+      expect(response.status).toBe(302);
+      expect(response.headers.location).toBe(pacemakerPath);
+    });
+
+    // Removing a contact is tested in the evidence service, in transactions
+    // that are rolled back, for the same reason as adding one
+    it("POST a product's remove contact page changes nothing for a user who isn't a contact", async () => {
+      const response = await post(`${pacemakerPath}/remove-contact`);
+
+      expect(response.status).toBe(302);
+      expect(response.headers.location).toBe(pacemakerPath);
     });
 
     // Adding a contact is tested in the evidence service, in transactions

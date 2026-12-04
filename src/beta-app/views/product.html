@@ -1,6 +1,7 @@
 {% extends "layouts/base.html" %}
 
 {% from "breadcrumb/macro.njk" import breadcrumb %}
+{% from "notification-banner/macro.njk" import notificationBanner %}
 {% from "includes/trust-data-card.njk" import trust_data_card %}
 {% from "summary-list/macro.njk" import summaryList %}
 {% from "includes/support-card.njk" import supportCard %}
@@ -21,6 +22,13 @@
 
     <div class="nhsuk-grid-row">
         <div class="nhsuk-grid-column-two-thirds">
+
+            {% if removedContactName %}
+                {{ notificationBanner({
+                    type: "success",
+                    text: "You have been removed as a contact for " + removedContactName
+                }) }}
+            {% endif %}
 
             <h1 class="nhsuk-heading-l nhsuk-u-margin-bottom-4">
                 <span class="nhsuk-caption-l">{{ productAggregation.supplierName }}</span>
@@ -46,7 +54,6 @@
 
     <ul class="nhsuk-grid-row nhsuk-card-group">
         <li class="nhsuk-grid-column-one-half nhsuk-card-group__item">
-            {# TODO: Implement contact status logic #}
             {{ trust_data_card({
                 trustData: productAggregation.trustData,
                 experience: "experience with " + productAggregation.aggregationName,
