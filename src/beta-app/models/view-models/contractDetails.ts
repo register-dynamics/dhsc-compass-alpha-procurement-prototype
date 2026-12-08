@@ -6,7 +6,7 @@ export interface ContractDetails {
   businessUnit: null | string;
   category: string;
   contractName: string;
-  endDate: string;
+  endDate: null | string;
   noticeUrl: null | string;
   owner: null | string;
   procurementLead: null | string;
@@ -49,7 +49,7 @@ export const getContractDetails = (
   businessUnit: contract.businessUnit,
   category: contract.primaryCategory,
   contractName: contract.contractName,
-  endDate: formatDate(contract.endDate),
+  endDate: contract.endDate && formatDate(contract.endDate),
   noticeUrl: toNoticeUrl(contract.contractFinderUrl),
   owner: contract.owner || null,
   procurementLead: contract.procurementDeliveryLead,

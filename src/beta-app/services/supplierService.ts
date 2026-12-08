@@ -139,7 +139,8 @@ export interface SupplierDeviceForDeviceType {
 }
 
 // The devices (product aggregations) a supplier makes under one GMDN code,
-// each with the number of trusts that have evidence for it.
+// each with the number of trusts that have evidence for it. Unnamed ones are
+// left out, as their product pages don't exist.
 export const getDevicesForSupplierAndDeviceType = async (
   deviceTypeId: number,
   supplierId: number,
@@ -153,6 +154,8 @@ export const getDevicesForSupplierAndDeviceType = async (
     .distinct()
     .where("dt.gmdnCode", "=", deviceTypeId)
     .where("a.manufacturerId", "=", supplierId)
+    .where("a.aggregationName", "is not", null)
+    .$narrowType<{ aggregationName: NotNull }>()
     .execute();
 
   if (aggregations.length === 0) {

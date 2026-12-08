@@ -308,7 +308,7 @@ export interface AtamisContractTable {
   primaryCategory: string;
   secondaryCategory: null | string;
   startDate: Date;
-  endDate: null | Date;
+  endDate: Date | null;
   contractFinderUrl: null | string;
 }
 
