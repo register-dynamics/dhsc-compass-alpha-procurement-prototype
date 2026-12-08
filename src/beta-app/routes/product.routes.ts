@@ -2,13 +2,23 @@ import { Router } from "express";
 
 import {
   postMarkUseful,
+  postProductAddContact,
+  postProductAddContactInCategory,
+  postProductRemoveContact,
+  postProductRemoveContactInCategory,
   postUnmarkUseful,
   renderProduct,
+  renderProductAddContact,
+  renderProductAddContactDone,
+  renderProductAddContactDoneInCategory,
+  renderProductAddContactInCategory,
   renderProductInCategory,
   renderProductRelatedContract,
   renderProductRelatedContractInCategory,
   renderProductRelatedTrusts,
   renderProductRelatedTrustsInCategory,
+  renderProductRemoveContact,
+  renderProductRemoveContactInCategory,
   renderProductTrustExperience,
   renderProductTrustExperienceInCategory,
   renderProductTrusts,
@@ -84,6 +94,56 @@ const routeDefinitions: RouteDefinition[] = [
     handler: renderProductTrustExperience,
     method: "get",
     path: `${searchProductPath}/trust/:trustId`,
+  },
+  {
+    handler: renderProductAddContact,
+    method: "get",
+    path: `${searchProductPath}/add-contact`,
+  },
+  {
+    handler: postProductAddContact,
+    method: "post",
+    path: `${searchProductPath}/add-contact`,
+  },
+  {
+    handler: renderProductAddContactDone,
+    method: "get",
+    path: `${searchProductPath}/add-contact/done`,
+  },
+  {
+    handler: renderProductAddContactInCategory,
+    method: "get",
+    path: `${categoryProductPath}/add-contact`,
+  },
+  {
+    handler: postProductAddContactInCategory,
+    method: "post",
+    path: `${categoryProductPath}/add-contact`,
+  },
+  {
+    handler: renderProductAddContactDoneInCategory,
+    method: "get",
+    path: `${categoryProductPath}/add-contact/done`,
+  },
+  {
+    handler: renderProductRemoveContact,
+    method: "get",
+    path: `${searchProductPath}/remove-contact`,
+  },
+  {
+    handler: postProductRemoveContact,
+    method: "post",
+    path: `${searchProductPath}/remove-contact`,
+  },
+  {
+    handler: renderProductRemoveContactInCategory,
+    method: "get",
+    path: `${categoryProductPath}/remove-contact`,
+  },
+  {
+    handler: postProductRemoveContactInCategory,
+    method: "post",
+    path: `${categoryProductPath}/remove-contact`,
   },
 ];
 

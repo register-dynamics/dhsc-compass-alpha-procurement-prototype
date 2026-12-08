@@ -1,9 +1,9 @@
 {% extends "layouts/base.html" %}
 
 {% from "breadcrumb/macro.njk" import breadcrumb %}
+{% from "notification-banner/macro.njk" import notificationBanner %}
 {% from "includes/trust-data-card.njk" import trust_data_card %}
 {% from "summary-list/macro.njk" import summaryList %}
-{% from "button/macro.njk" import button %}
 {% from "includes/support-card.njk" import supportCard %}
 
 {% set pageName = productAggregation.aggregationName + " by " + productAggregation.supplierName %}
@@ -22,6 +22,13 @@
 
     <div class="nhsuk-grid-row">
         <div class="nhsuk-grid-column-two-thirds">
+
+            {% if removedContactName %}
+                {{ notificationBanner({
+                    type: "success",
+                    text: "You have been removed as a contact for " + removedContactName
+                }) }}
+            {% endif %}
 
             <h1 class="nhsuk-heading-l nhsuk-u-margin-bottom-4">
                 <span class="nhsuk-caption-l">{{ productAggregation.supplierName }}</span>
@@ -52,13 +59,11 @@
                 experience: "experience with " + productAggregation.aggregationName,
                 showDocuments: true,
                 href: trustsHref,
-                headingClasses: "nhsuk-heading-m"
+                headingClasses: "nhsuk-heading-m",
+                showAddContactButton: true,
+                userDoesNotHaveContactAdded: userDoesNotHaveContactAdded,
+                addContactHref: addContactHref
             }) }}
-            {# {{ button({
-                text: "Add your trust's experience",
-                href: "/product/" + product.productId + "/add-evidence",
-                classes: "nhsuk-button--secondary app-button--small nhsuk-u-margin-bottom-0"
-            }) }} #}
         </li>
         <li class="nhsuk-grid-column-one-half nhsuk-card-group__item">
             {{ trust_data_card({

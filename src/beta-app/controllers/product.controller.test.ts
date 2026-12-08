@@ -2,32 +2,25 @@ import { Request, Response } from "express";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  postAddEvidence,
-  postAddEvidenceContactSelf,
   postMarkUseful,
+  postProductAddContact,
+  postProductRemoveContact,
   postUnmarkUseful,
-  renderAddEvidence,
-  renderAddEvidenceContactSelf,
   renderProduct,
+  renderProductAddContact,
+  renderProductAddContactDone,
   renderProductInCategory,
   renderProductTrustExperience,
 } from "./product.controller.js";
 
-const {
-  countMock,
-  deleteFromMock,
-  insertIntoMock,
-  maxMock,
-  selectFromMock,
-  startTransactionMock,
-} = vi.hoisted(() => ({
-  countMock: vi.fn(),
-  deleteFromMock: vi.fn(),
-  insertIntoMock: vi.fn(),
-  maxMock: vi.fn(),
-  selectFromMock: vi.fn(),
-  startTransactionMock: vi.fn(),
-}));
+const { countMock, deleteFromMock, insertIntoMock, maxMock, selectFromMock } =
+  vi.hoisted(() => ({
+    countMock: vi.fn(),
+    deleteFromMock: vi.fn(),
+    insertIntoMock: vi.fn(),
+    maxMock: vi.fn(),
+    selectFromMock: vi.fn(),
+  }));
 
 vi.mock("../database/client.js", () => ({
   db: {
@@ -38,34 +31,42 @@ vi.mock("../database/client.js", () => ({
     },
     insertInto: insertIntoMock,
     selectFrom: selectFromMock,
-    startTransaction: startTransactionMock,
     withSchema: vi.fn().mockReturnThis(),
   },
 }));
 
 const {
-  getAggregationIdForProductIdMock,
+  addUserAsContactMock,
   getAggregationWithIdMock,
   getContractsForTrustAndProductMock,
   getProductTrustDataMock,
   getSupplierInCategoryMock,
   getSupplierInSearchMock,
   getTrustExperienceForAggregationMock,
+  removeUserAsContactMock,
+  userHasContactForAggregationMock,
 } = vi.hoisted(() => ({
-  getAggregationIdForProductIdMock: vi.fn(),
+  addUserAsContactMock: vi.fn(),
   getAggregationWithIdMock: vi.fn(),
   getContractsForTrustAndProductMock: vi.fn(),
   getProductTrustDataMock: vi.fn(),
   getSupplierInCategoryMock: vi.fn(),
   getSupplierInSearchMock: vi.fn(),
   getTrustExperienceForAggregationMock: vi.fn(),
+  removeUserAsContactMock: vi.fn(),
+  userHasContactForAggregationMock: vi.fn(),
 }));
 
 vi.mock("../services/productsService.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../services/productsService.js")>()),
-  getAggregationIdForProductId: getAggregationIdForProductIdMock,
   getAggregationWithId: getAggregationWithIdMock,
   getTrustExperienceForAggregation: getTrustExperienceForAggregationMock,
+}));
+
+vi.mock("../services/evidenceService.js", () => ({
+  addUserAsContact: addUserAsContactMock,
+  removeUserAsContact: removeUserAsContactMock,
+  userHasContactForAggregation: userHasContactForAggregationMock,
 }));
 
 vi.mock("../services/atamisService.js", () => ({
@@ -132,16 +133,15 @@ describe("Product controller", () => {
     insertIntoMock.mockReset();
     maxMock.mockReset();
     selectFromMock.mockReset();
-    startTransactionMock.mockReset();
     getAggregationWithIdMock.mockReset();
     getProductTrustDataMock.mockReset();
     getSupplierInCategoryMock.mockReset();
     getSupplierInSearchMock.mockReset();
     getTrustExperienceForAggregationMock.mockReset();
     getContractsForTrustAndProductMock.mockReset();
-
-    getAggregationIdForProductIdMock.mockReset();
-    getAggregationIdForProductIdMock.mockResolvedValue(21);
+    userHasContactForAggregationMock.mockReset();
+    addUserAsContactMock.mockReset();
+    removeUserAsContactMock.mockReset();
 
     countMock.mockReturnValue({
       as: vi.fn().mockReturnValue("totalUsefulCount"),
@@ -253,7 +253,11 @@ describe("Product controller", () => {
 
     const render = vi.fn();
     await renderProduct(
-      { params: productParams, query: { q: "pump" } } as unknown as Request,
+      {
+        params: productParams,
+        query: { q: "pump" },
+        session: {},
+      } as unknown as Request,
       { render } as unknown as Response,
     );
 
@@ -262,7 +266,10 @@ describe("Product controller", () => {
       gmdnCode: 40,
       manufacturerId: 3,
     });
+    expect(userHasContactForAggregationMock).not.toHaveBeenCalled();
     expect(render).toHaveBeenCalledWith("product", {
+      addContactHref:
+        "/device-type/40/supplier/3/product/21/add-contact?q=pump",
       breadcrumbs: [
         { href: "/", text: "Home" },
         { href: "/search-results?q=pump", text: "Search results" },
@@ -280,8 +287,48 @@ describe("Product controller", () => {
         "/device-type/40/supplier/3/product/21/related-trusts?q=pump",
       supplierHref: "/category/7/device-type/40/supplier/3",
       trustsHref: "/device-type/40/supplier/3/product/21/trusts?q=pump",
+      userDoesNotHaveContactAdded: true,
     });
   });
+
+  it.each([
+    ["is already a contact", true, false],
+    ["isn't a contact yet", false, true],
+  ])(
+    "GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId checks whether the signed in user %s",
+    async (_, userHasContact, userDoesNotHaveContactAdded) => {
+      const emptyTrustData = {
+        contractCount: 0,
+        documentCounts: [],
+        peopleCount: 0,
+        trustCount: 0,
+      };
+      getSupplierInSearchMock.mockResolvedValue(supplierPage());
+      getAggregationWithIdMock.mockResolvedValue(pumpAggregation());
+      getProductTrustDataMock.mockResolvedValue({
+        exact: emptyTrustData,
+        related: emptyTrustData,
+      });
+      userHasContactForAggregationMock.mockResolvedValue(userHasContact);
+
+      const render = vi.fn();
+      await renderProduct(
+        {
+          params: productParams,
+          query: {},
+          session: {},
+          user: { id: 12 },
+        } as unknown as Request,
+        { render } as unknown as Response,
+      );
+
+      expect(userHasContactForAggregationMock).toHaveBeenCalledWith(12, 21);
+      expect(render).toHaveBeenCalledWith(
+        "product",
+        expect.objectContaining({ userDoesNotHaveContactAdded }),
+      );
+    },
+  );
 
   it("GET /category/:categoryId/device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId links within its own path", async () => {
     const emptyTrustData = {
@@ -304,6 +351,7 @@ describe("Product controller", () => {
       {
         params: { ...productParams, categoryId: "7" },
         query: {},
+        session: {},
       } as unknown as Request,
       { render } as unknown as Response,
     );
@@ -409,6 +457,7 @@ describe("Product controller", () => {
         },
       ],
       contracts,
+      removeContactHref: "/device-type/40/supplier/3/product/21/remove-contact",
       supplierName: "Acme Medical",
       trustExperience,
     });
@@ -419,13 +468,22 @@ describe("Product controller", () => {
       execute: vi.fn().mockResolvedValue(undefined),
       values: vi.fn().mockReturnThis(),
     };
+    const linkQuery = {
+      executeTakeFirst: vi
+        .fn()
+        .mockResolvedValue({ aggregationEvidenceId: 78 }),
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+    };
     const countQuery = {
       execute: vi.fn().mockResolvedValue([{ count: 4 }]),
       select: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
     };
     insertIntoMock.mockReturnValue(insertQuery);
-    selectFromMock.mockReturnValue(countQuery);
+    selectFromMock
+      .mockReturnValueOnce(linkQuery)
+      .mockReturnValueOnce(countQuery);
     countMock.mockReturnValue({ as: vi.fn().mockReturnValue("count") });
 
     const status = vi.fn().mockReturnThis();
@@ -438,13 +496,23 @@ describe("Product controller", () => {
       { send, status } as unknown as Response,
     );
 
-    expect(insertIntoMock).toHaveBeenCalledWith("product_evidence_useful");
-    expect(insertQuery.values).toHaveBeenCalledWith(
-      expect.objectContaining({
-        aggregationId: 21,
-        evidenceId: 12,
-        userId: 56,
-      }),
+    expect(selectFromMock).toHaveBeenNthCalledWith(1, "aggregation_evidence");
+    expect(linkQuery.where).toHaveBeenNthCalledWith(
+      1,
+      "aggregationId",
+      "=",
+      21,
+    );
+    expect(linkQuery.where).toHaveBeenNthCalledWith(2, "evidenceId", "=", 12);
+    expect(insertIntoMock).toHaveBeenCalledWith("aggregation_evidence_useful");
+    expect(insertQuery.values).toHaveBeenCalledWith({
+      aggregationEvidenceId: 78,
+      userId: 56,
+    });
+    expect(countQuery.where).toHaveBeenCalledWith(
+      "aggregationEvidenceId",
+      "=",
+      78,
     );
     expect(status).toHaveBeenCalledWith(200);
     expect(send).toHaveBeenCalledWith({ count: 4 });
@@ -455,13 +523,22 @@ describe("Product controller", () => {
       execute: vi.fn().mockResolvedValue(undefined),
       where: vi.fn().mockReturnThis(),
     };
+    const linkQuery = {
+      executeTakeFirst: vi
+        .fn()
+        .mockResolvedValue({ aggregationEvidenceId: 78 }),
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+    };
     const countQuery = {
       execute: vi.fn().mockResolvedValue([{ count: 2 }]),
       select: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
     };
     deleteFromMock.mockReturnValue(deleteQuery);
-    selectFromMock.mockReturnValue(countQuery);
+    selectFromMock
+      .mockReturnValueOnce(linkQuery)
+      .mockReturnValueOnce(countQuery);
     countMock.mockReturnValue({ as: vi.fn().mockReturnValue("count") });
 
     const status = vi.fn().mockReturnThis();
@@ -474,17 +551,44 @@ describe("Product controller", () => {
       { send, status } as unknown as Response,
     );
 
-    expect(deleteFromMock).toHaveBeenCalledWith("product_evidence_useful");
-    expect(deleteQuery.where).toHaveBeenNthCalledWith(1, "evidenceId", "=", 12);
-    expect(deleteQuery.where).toHaveBeenNthCalledWith(
-      2,
+    expect(linkQuery.where).toHaveBeenNthCalledWith(
+      1,
       "aggregationId",
       "=",
       21,
     );
-    expect(deleteQuery.where).toHaveBeenNthCalledWith(3, "userId", "=", 56);
+    expect(linkQuery.where).toHaveBeenNthCalledWith(2, "evidenceId", "=", 12);
+    expect(deleteFromMock).toHaveBeenCalledWith("aggregation_evidence_useful");
+    expect(deleteQuery.where).toHaveBeenNthCalledWith(
+      1,
+      "aggregationEvidenceId",
+      "=",
+      78,
+    );
+    expect(deleteQuery.where).toHaveBeenNthCalledWith(2, "userId", "=", 56);
     expect(status).toHaveBeenCalledWith(200);
     expect(send).toHaveBeenCalledWith({ count: 2 });
+  });
+
+  it("GET /product/mark-useful should return 404 if the evidence isn't linked to the device", async () => {
+    selectFromMock.mockReturnValueOnce({
+      executeTakeFirst: vi.fn().mockResolvedValue(undefined),
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+    });
+
+    const status = vi.fn().mockReturnThis();
+    const send = vi.fn();
+    await postMarkUseful(
+      {
+        body: { aggregationId: 21, evidenceId: 12 },
+        user: { id: 56 },
+      } as unknown as Request,
+      { send, status } as unknown as Response,
+    );
+
+    expect(status).toHaveBeenCalledWith(404);
+    expect(insertIntoMock).not.toHaveBeenCalled();
   });
 
   it("GET /product/mark-useful should return 400 if the aggregation ID is missing", async () => {
@@ -606,431 +710,142 @@ describe("Product controller", () => {
     consoleError.mockRestore();
   });
 
-  it("GET /product/:productId/add-evidence should return 200", async () => {
-    const product = { productId: 42, productName: "Pump" };
-    const userOrg = { organisationId: 1, organisationName: "Test Trust" };
-    const productQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue(product),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
-    const organisationQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue(userOrg),
-      innerJoin: vi.fn().mockReturnThis(),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
+  describe("add contact pages", () => {
+    const productPath = "/device-type/40/supplier/3/product/21";
 
-    selectFromMock
-      .mockReturnValueOnce(productQuery)
-      .mockReturnValueOnce(organisationQuery);
-
-    const render = vi.fn();
-    await renderAddEvidence(
-      {
-        params: { productId: "42" },
-        user: { id: 99 },
-      } as unknown as Request,
-      { render } as unknown as Response,
+    it.each([
+      ["GET", renderProductAddContact],
+      ["POST", postProductAddContact],
+      ["GET done", renderProductAddContactDone],
+    ])(
+      "%s /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId/add-contact errors without a user ID",
+      async (_, handler) => {
+        await expect(
+          handler(
+            { params: productParams, query: {} } as unknown as Request,
+            {} as Response,
+          ),
+        ).rejects.toThrow("Unable to determine user ID");
+        expect(getSupplierInSearchMock).not.toHaveBeenCalled();
+      },
     );
 
-    expect(selectFromMock).toHaveBeenNthCalledWith(1, "search");
-    expect(render).toHaveBeenCalledWith("product/add-evidence", {
-      organisationName: "Test Trust",
-      productId: 42,
-      productName: "Pump",
-    });
-  });
+    it.each([
+      [true, `${productPath}/add-contact/done?q=pump`],
+      [false, `${productPath}?q=pump`],
+    ])(
+      "POST /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId/add-contact redirects when adding the user returns %s",
+      async (added, location) => {
+        getSupplierInSearchMock.mockResolvedValue(
+          supplierPage({ searchQueryString: "?q=pump" }),
+        );
+        getAggregationWithIdMock.mockResolvedValue(pumpAggregation());
+        addUserAsContactMock.mockResolvedValue(added);
+        const redirect = vi.fn();
 
-  it("GET /product/:productId/add-evidence should return 500 if the database operation fails", async () => {
-    selectFromMock.mockReturnValue({
-      executeTakeFirst: vi.fn().mockRejectedValue(new Error("db failed")),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    });
+        await postProductAddContact(
+          {
+            params: productParams,
+            query: { q: "pump" },
+            user: { id: 56 },
+          } as unknown as Request,
+          { redirect } as unknown as Response,
+        );
 
-    const status = vi.fn().mockReturnThis();
-    const send = vi.fn();
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
-
-    await renderAddEvidence(
-      {
-        params: { productId: "42" },
-        user: { id: 99 },
-      } as unknown as Request,
-      { send, status } as unknown as Response,
-    );
-
-    expect(status).toHaveBeenCalledWith(500);
-    expect(send).toHaveBeenCalledWith("Failed to render add evidence form");
-    consoleError.mockRestore();
-  });
-
-  it("POST /product/:productId/add-evidence should return 200", async () => {
-    const product = { productId: 42, productName: "Pump" };
-    const userOrg = { organisationId: 1, organisationName: "Test Trust" };
-    const productQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue(product),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
-    const organisationQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue(userOrg),
-      innerJoin: vi.fn().mockReturnThis(),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
-
-    const transaction = {
-      commit: vi.fn().mockReturnValue({
-        execute: vi.fn().mockResolvedValue(undefined),
-      }),
-      insertInto: vi
-        .fn()
-        .mockReturnValueOnce({
-          executeTakeFirstOrThrow: vi
-            .fn()
-            .mockResolvedValue({ evidenceId: 42 }),
-          returning: vi.fn().mockReturnThis(),
-          values: vi.fn().mockReturnThis(),
-        })
-        .mockReturnValueOnce({
-          executeTakeFirstOrThrow: vi.fn().mockResolvedValue(undefined),
-          values: vi.fn().mockReturnThis(),
-        }),
-      rollback: vi.fn().mockReturnValue({
-        execute: vi.fn().mockResolvedValue(undefined),
-      }),
-      withSchema: vi.fn().mockReturnThis(),
-    };
-
-    selectFromMock
-      .mockReturnValueOnce(productQuery)
-      .mockReturnValueOnce(organisationQuery);
-    startTransactionMock.mockReturnValue({
-      execute: vi.fn().mockResolvedValue(transaction),
-    });
-
-    const render = vi.fn();
-    await postAddEvidence(
-      {
-        params: { productId: "42" },
-        user: { id: 99 },
-      } as unknown as Request,
-      { render } as unknown as Response,
-    );
-
-    expect(startTransactionMock).toHaveBeenCalledTimes(1);
-    expect(render).toHaveBeenCalledWith("product/add-evidence-success", {
-      evidenceId: 42,
-      organisationName: "Test Trust",
-      productId: 42,
-      productName: "Pump",
-    });
-  });
-
-  it("POST /product/:productId/add-evidence should return 500 if the database operation fails", async () => {
-    const product = { productId: 42, productName: "Pump" };
-    const userOrg = { organisationId: 1, organisationName: "Test Trust" };
-    const productQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue(product),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
-    const organisationQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue(userOrg),
-      innerJoin: vi.fn().mockReturnThis(),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
-
-    selectFromMock
-      .mockReturnValueOnce(productQuery)
-      .mockReturnValueOnce(organisationQuery);
-    startTransactionMock.mockReturnValue({
-      execute: vi.fn().mockRejectedValue(new Error("insert failed")),
-    });
-
-    const status = vi.fn().mockReturnThis();
-    const send = vi.fn();
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
-
-    await postAddEvidence(
-      {
-        params: { productId: "42" },
-        user: { id: 99 },
-      } as unknown as Request,
-      { send, status } as unknown as Response,
-    );
-
-    expect(status).toHaveBeenCalledWith(500);
-    expect(send).toHaveBeenCalledWith("Failed to add evidence");
-    consoleError.mockRestore();
-  });
-
-  it("GET /product/:productId/evidence/add-evidence-contact-self should return 200", async () => {
-    const product = { productId: 42, productName: "Pump" };
-    const userOrg = { organisationId: 1, organisationName: "Test Trust" };
-    const contact = {
-      contactId: 7,
-      email: "alex@example.com",
-      givenName: "Alex",
-      phoneNo: "123456",
-      role: "Clinical Lead",
-      surname: "One",
-      title: "Dr",
-      userId: 99,
-    };
-    const productQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue(product),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
-    const organisationQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue(userOrg),
-      innerJoin: vi.fn().mockReturnThis(),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
-    const contactQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue(contact),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
-
-    selectFromMock
-      .mockReturnValueOnce(productQuery)
-      .mockReturnValueOnce(organisationQuery)
-      .mockReturnValueOnce(contactQuery);
-
-    const render = vi.fn();
-    await renderAddEvidenceContactSelf(
-      {
-        params: { productId: "42" },
-        user: { id: 99 },
-      } as unknown as Request,
-      { render } as unknown as Response,
-    );
-
-    expect(render).toHaveBeenCalledWith("product/add-evidence-contact-self", {
-      contact,
-      organisationName: "Test Trust",
-      productId: 42,
-      productName: "Pump",
-    });
-  });
-
-  it("GET /product/:productId/evidence/add-evidence-contact-self should return 500 if the database operation fails", async () => {
-    selectFromMock.mockReturnValue({
-      executeTakeFirst: vi.fn().mockRejectedValue(new Error("db failed")),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    });
-
-    const status = vi.fn().mockReturnThis();
-    const send = vi.fn();
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
-
-    await renderAddEvidenceContactSelf(
-      {
-        params: { productId: "42" },
-        user: { id: 99 },
-      } as unknown as Request,
-      { send, status } as unknown as Response,
-    );
-
-    expect(status).toHaveBeenCalledWith(500);
-    expect(send).toHaveBeenCalledWith(
-      "Failed to render add evidence contact form",
-    );
-    consoleError.mockRestore();
-  });
-
-  it("POST /product/:productId/evidence/add-evidence-contact-self should return 200", async () => {
-    const product = { productId: 42, productName: "Pump" };
-    const userOrg = { organisationId: 1, organisationName: "Test Trust" };
-    const contact = {
-      contactId: 7,
-      email: "alex@example.com",
-      givenName: "Alex",
-      phoneNo: "123456",
-      role: "Clinical Lead",
-      surname: "One",
-      title: "Dr",
-      userId: 99,
-    };
-    const productQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue(product),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
-    const organisationQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue(userOrg),
-      innerJoin: vi.fn().mockReturnThis(),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
-    const contactQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue(contact),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
-    const transaction = {
-      commit: vi.fn().mockReturnValue({
-        execute: vi.fn().mockResolvedValue(undefined),
-      }),
-      insertInto: vi
-        .fn()
-        .mockReturnValueOnce({
-          executeTakeFirstOrThrow: vi
-            .fn()
-            .mockResolvedValue({ evidenceId: 42 }),
-          returning: vi.fn().mockReturnThis(),
-          values: vi.fn().mockReturnThis(),
-        })
-        .mockReturnValueOnce({
-          executeTakeFirstOrThrow: vi.fn().mockResolvedValue(undefined),
-          values: vi.fn().mockReturnThis(),
-        }),
-      rollback: vi.fn().mockReturnValue({
-        execute: vi.fn().mockResolvedValue(undefined),
-      }),
-      withSchema: vi.fn().mockReturnThis(),
-    };
-
-    selectFromMock
-      .mockReturnValueOnce(productQuery)
-      .mockReturnValueOnce(organisationQuery)
-      .mockReturnValueOnce(contactQuery);
-    insertIntoMock.mockReturnValue({
-      executeTakeFirstOrThrow: vi.fn().mockResolvedValue(undefined),
-      values: vi.fn().mockReturnThis(),
-    });
-    startTransactionMock.mockReturnValue({
-      execute: vi.fn().mockResolvedValue(transaction),
-    });
-
-    const render = vi.fn();
-    await postAddEvidenceContactSelf(
-      {
-        body: { contactId: 7 },
-        params: { productId: "42" },
-        user: { id: 99 },
-      } as unknown as Request,
-      { render } as unknown as Response,
-    );
-
-    expect(insertIntoMock).toHaveBeenCalledWith("evidence_contacts");
-    expect(render).toHaveBeenCalledWith(
-      "product/add-evidence-contact-success",
-      {
-        contactName: "Dr Alex One",
-        organisationName: "Test Trust",
-        productId: 42,
-        productName: "Pump",
+        expect(addUserAsContactMock).toHaveBeenCalledWith(56, {
+          aggregationId: 21,
+          gmdnCode: 40,
+          manufacturerId: 3,
+        });
+        expect(redirect).toHaveBeenCalledWith(location);
       },
     );
   });
 
-  it("POST /product/:productId/evidence/add-evidence-contact-self should return 500 if the database operation fails", async () => {
-    const product = { productId: 42, productName: "Pump" };
-    const userOrg = { organisationId: 1, organisationName: "Test Trust" };
-    const productQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue(product),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
-    const organisationQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue(userOrg),
-      innerJoin: vi.fn().mockReturnThis(),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
-    const contactQuery = {
-      executeTakeFirst: vi.fn().mockResolvedValue({
-        contactId: 7,
-        givenName: "Alex",
-        surname: "One",
-        title: "Dr",
-      }),
-      selectAll: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
+  describe("remove contact pages", () => {
+    const productPath = "/device-type/40/supplier/3/product/21";
 
-    selectFromMock
-      .mockReturnValueOnce(productQuery)
-      .mockReturnValueOnce(organisationQuery)
-      .mockReturnValueOnce(contactQuery);
-    startTransactionMock.mockReturnValue({
-      execute: vi.fn().mockRejectedValue(new Error("insert failed")),
+    const signedIn = (session: Record<string, unknown> = {}) =>
+      ({
+        params: productParams,
+        query: { q: "pump" },
+        session,
+        user: { id: 56 },
+      }) as unknown as Request;
+
+    beforeEach(() => {
+      getSupplierInSearchMock.mockResolvedValue(
+        supplierPage({ searchQueryString: "?q=pump" }),
+      );
+      getAggregationWithIdMock.mockResolvedValue(pumpAggregation());
     });
 
-    const status = vi.fn().mockReturnThis();
-    const send = vi.fn();
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
+    it("POST /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId/remove-contact sends the user back to the product to say they've been removed", async () => {
+      removeUserAsContactMock.mockResolvedValue(true);
+      const req = signedIn();
+      const redirect = vi.fn();
 
-    await postAddEvidenceContactSelf(
-      {
-        body: { contactId: 7 },
-        params: { productId: "42" },
-        user: { id: 99 },
-      } as unknown as Request,
-      { send, status } as unknown as Response,
+      await postProductRemoveContact(req, {
+        redirect,
+      } as unknown as Response);
+
+      expect(removeUserAsContactMock).toHaveBeenCalledWith(56, {
+        aggregationId: 21,
+        gmdnCode: 40,
+        manufacturerId: 3,
+      });
+      expect(req.session.removedContact).toEqual({
+        name: "Pump",
+        pageHref: `${productPath}?q=pump`,
+      });
+      expect(redirect).toHaveBeenCalledWith(`${productPath}?q=pump`);
+    });
+
+    it("POST /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId/remove-contact says nothing if the user wasn't a contact", async () => {
+      removeUserAsContactMock.mockResolvedValue(false);
+      const req = signedIn();
+      const redirect = vi.fn();
+
+      await postProductRemoveContact(req, {
+        redirect,
+      } as unknown as Response);
+
+      expect(req.session.removedContact).toBeUndefined();
+      expect(redirect).toHaveBeenCalledWith(`${productPath}?q=pump`);
+    });
+
+    it.each([
+      ["the product", `${productPath}?q=pump`, "Pump"],
+      ["another page", "/device-type/40/supplier/3/product/22", undefined],
+    ])(
+      "GET /device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId says once that the user was removed as a contact for %s",
+      async (_, pageHref, removedContactName) => {
+        getProductTrustDataMock.mockResolvedValue({
+          exact: {
+            contractCount: 0,
+            documentCounts: [],
+            peopleCount: 0,
+            trustCount: 0,
+          },
+          related: {
+            contractCount: 0,
+            documentCounts: [],
+            peopleCount: 0,
+            trustCount: 0,
+          },
+        });
+        userHasContactForAggregationMock.mockResolvedValue(false);
+        const req = signedIn({ removedContact: { name: "Pump", pageHref } });
+        const render = vi.fn();
+
+        await renderProduct(req, { render } as unknown as Response);
+
+        expect(render).toHaveBeenCalledWith(
+          "product",
+          expect.objectContaining({ removedContactName }),
+        );
+        expect(req.session.removedContact).toBeUndefined();
+      },
     );
-
-    expect(status).toHaveBeenCalledWith(500);
-    expect(send).toHaveBeenCalledWith("Failed to add evidence contact");
-    consoleError.mockRestore();
-  });
-
-  it("GET /product/:productId/add-evidence should return 400 if the product ID is invalid", async () => {
-    const status = vi.fn().mockReturnThis();
-    const send = vi.fn();
-
-    await renderAddEvidence(
-      { params: { productId: "abc" }, user: { id: 99 } } as unknown as Request,
-      { send, status } as unknown as Response,
-    );
-
-    expect(status).toHaveBeenCalledWith(400);
-    expect(send).toHaveBeenCalledWith("Valid product ID is required");
-  });
-
-  it("POST /product/:productId/add-evidence should return 400 if the product ID is invalid", async () => {
-    const status = vi.fn().mockReturnThis();
-    const send = vi.fn();
-
-    await postAddEvidence(
-      { params: { productId: "abc" }, user: { id: 99 } } as unknown as Request,
-      { send, status } as unknown as Response,
-    );
-
-    expect(status).toHaveBeenCalledWith(400);
-    expect(send).toHaveBeenCalledWith("Valid product ID is required");
-  });
-
-  it("POST /product/:productId/evidence/add-evidence-contact-self should return 400 if the request body is invalid", async () => {
-    const status = vi.fn().mockReturnThis();
-    const send = vi.fn();
-
-    await postAddEvidenceContactSelf(
-      {
-        body: {},
-        params: { productId: "42" },
-        user: { id: 99 },
-      } as unknown as Request,
-      { send, status } as unknown as Response,
-    );
-
-    expect(status).toHaveBeenCalledWith(400);
-    expect(send).toHaveBeenCalledWith("Invalid request body");
   });
 });

@@ -1,5 +1,5 @@
 import { db } from "../database/client.js";
-import { Aggregation, Product, Search } from "../database/types.js";
+import { Aggregation, Product } from "../database/types.js";
 import { EvidenceCard } from "../models/evidenceCard.js";
 import {
   TrustExperience,
@@ -16,30 +16,6 @@ export const getProductsByDeviceId = async (deviceId: number) => {
     .selectAll()
     .where("deviceId", "=", deviceId)
     .execute();
-};
-
-export const getProductWithId = async (
-  productId: number,
-): Promise<null | Search> => {
-  const product = await db
-    .withSchema("external")
-    .selectFrom("search")
-    .selectAll()
-    .where("productId", "=", productId)
-    .executeTakeFirst();
-  return product ?? null;
-};
-
-export const getAggregationIdForProductId = async (
-  productId: number,
-): Promise<null | number> => {
-  const product = await db
-    .withSchema("external")
-    .selectFrom("products")
-    .select("aggregationId")
-    .where("productId", "=", productId)
-    .executeTakeFirst();
-  return product?.aggregationId ?? null;
 };
 
 // Returns null unless the aggregation is the supplier's. Its products can be
@@ -85,8 +61,8 @@ export const getEvidenceCardsForProduct = async (
   // don't fan out against each other.
   const evidenceRows = await db
     .withSchema("app")
-    .selectFrom("product_evidence as pe")
-    .innerJoin("evidence as e", "e.evidenceId", "pe.evidenceId")
+    .selectFrom("aggregation_evidence as ae")
+    .innerJoin("evidence as e", "e.evidenceId", "ae.evidenceId")
     .innerJoin("organisations as o", "o.organisationId", "e.organisationId")
     .leftJoin("evidence_contacts as ec", "ec.evidenceId", "e.evidenceId")
     .select((eb) => [
@@ -96,7 +72,7 @@ export const getEvidenceCardsForProduct = async (
       "e.procured",
       eb.fn.count<string>("ec.contactId").distinct().as("contactCount"),
     ])
-    .where("pe.aggregationId", "=", aggregationId)
+    .where("ae.aggregationId", "=", aggregationId)
     .groupBy(["e.evidenceId", "o.organisationName"])
     .execute();
 
@@ -165,22 +141,27 @@ const getCardsForEvidence = async (
 
   const usefulRows = await db
     .withSchema("app")
-    .selectFrom("product_evidence_useful")
+    .selectFrom("aggregation_evidence_useful as u")
+    .innerJoin(
+      "aggregation_evidence as ae",
+      "ae.aggregationEvidenceId",
+      "u.aggregationEvidenceId",
+    )
     .select((eb) => [
-      "evidenceId",
+      "ae.evidenceId",
       eb.fn.countAll<string>().as("count"),
       eb.fn
         .countAll<string>()
-        .filterWhere("userId", "=", userId ?? null)
+        .filterWhere("u.userId", "=", userId ?? null)
         .as("markedCount"),
     ])
-    .where("aggregationId", "=", aggregationId)
+    .where("ae.aggregationId", "=", aggregationId)
     .where(
-      "evidenceId",
+      "ae.evidenceId",
       "in",
       evidenceRows.map((row) => row.evidenceId),
     )
-    .groupBy("evidenceId")
+    .groupBy("ae.evidenceId")
     .execute();
 
   return evidenceRows.map((row) => {
@@ -267,15 +248,15 @@ export const getTrustExperienceForAggregation = async (
 
   const evidenceRows = await db
     .withSchema("app")
-    .selectFrom("product_evidence as pe")
-    .innerJoin("evidence as e", "e.evidenceId", "pe.evidenceId")
+    .selectFrom("aggregation_evidence as ae")
+    .innerJoin("evidence as e", "e.evidenceId", "ae.evidenceId")
     .select([
       "e.evidenceId",
       "e.procured",
       "e.assessmentDate",
       "e.wardDepartment",
     ])
-    .where("pe.aggregationId", "=", aggregationId)
+    .where("ae.aggregationId", "=", aggregationId)
     .where("e.organisationId", "=", organisationId)
     .orderBy("e.evidenceId", "asc")
     .execute();
@@ -300,6 +281,7 @@ export const getTrustExperienceForAggregation = async (
         "c.role",
         "c.email",
         "c.phoneNo",
+        "c.userId",
       ])
       .where("ec.evidenceId", "in", evidenceIds)
       .orderBy("c.surname", "asc")
@@ -315,18 +297,23 @@ export const getTrustExperienceForAggregation = async (
       .execute(),
     db
       .withSchema("app")
-      .selectFrom("product_evidence_useful")
+      .selectFrom("aggregation_evidence_useful as u")
+      .innerJoin(
+        "aggregation_evidence as ae",
+        "ae.aggregationEvidenceId",
+        "u.aggregationEvidenceId",
+      )
       .select((eb) => [
-        "evidenceId",
+        "ae.evidenceId",
         eb.fn.countAll<string>().as("count"),
         eb.fn
           .countAll<string>()
-          .filterWhere("userId", "=", userId ?? null)
+          .filterWhere("u.userId", "=", userId ?? null)
           .as("markedCount"),
       ])
-      .where("aggregationId", "=", aggregationId)
-      .where("evidenceId", "in", evidenceIds)
-      .groupBy("evidenceId")
+      .where("ae.aggregationId", "=", aggregationId)
+      .where("ae.evidenceId", "in", evidenceIds)
+      .groupBy("ae.evidenceId")
       .execute(),
   ]);
 
@@ -359,6 +346,7 @@ export const getTrustExperienceForAggregation = async (
       happyToDiscuss: discussTopics
         .filter(([key]) => rows.some((row) => row[key]))
         .map(([, label]) => label),
+      isCurrentUser: userId !== undefined && contact.userId === userId,
       markedUseful: Number(useful?.markedCount ?? 0) > 0,
       name: [contact.title, contact.givenName, contact.surname]
         .filter(Boolean)
