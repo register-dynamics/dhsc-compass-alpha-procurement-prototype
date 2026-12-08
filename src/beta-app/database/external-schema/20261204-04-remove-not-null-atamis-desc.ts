@@ -4,7 +4,7 @@ import { Kysely } from "kysely";
 export async function down(db: Kysely<any>): Promise<void> {
   await db.schema
     .alterTable("external.atamis_contracts")
-    .alterColumn("description", (ac) => ac.setNotNull())   
+    .alterColumn("description", (ac) => ac.setNotNull())
     .execute();
 }
 

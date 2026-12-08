@@ -5,7 +5,7 @@ export async function down(db: Kysely<any>): Promise<void> {
   await db.schema
     .alterTable("external.aggreation")
     .alterColumn("aggregation_name", (ac) => ac.setNotNull())
-    .alterColumn("aggregation_type", (ac) => ac.setNotNull())    
+    .alterColumn("aggregation_type", (ac) => ac.setNotNull())
     .execute();
 }
 
