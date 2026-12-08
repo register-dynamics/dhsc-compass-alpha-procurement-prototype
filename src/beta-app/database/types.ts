@@ -273,7 +273,7 @@ export interface ProductTable {
   productId: number;
   udiNumber: null | number;
   deviceId: number;
-  isModel: number;
+  isModel: null | number;
   brandTradeName: null | string;
   model: null | string;
   productCode: null | string;
@@ -287,8 +287,8 @@ export interface AggregationTable {
   aggregationId: number;
   deviceId: number;
   manufacturerId: number;
-  aggregationName: string;
-  aggregationType: string;
+  aggregationName: null | string;
+  aggregationType: null | string;
 }
 
 export type AtamisContract = Selectable<AtamisContractTable>;
@@ -296,7 +296,7 @@ export type AtamisContract = Selectable<AtamisContractTable>;
 export interface AtamisContractTable {
   contractRef: string;
   contractName: string;
-  description: string;
+  description: null | string;
   owner: string;
   procurementDeliveryLead: null | string;
   status: string;
@@ -308,7 +308,7 @@ export interface AtamisContractTable {
   primaryCategory: string;
   secondaryCategory: null | string;
   startDate: Date;
-  endDate: Date;
+  endDate: null | Date;
   contractFinderUrl: null | string;
 }
 
