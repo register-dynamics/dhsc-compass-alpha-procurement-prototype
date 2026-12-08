@@ -4,6 +4,7 @@
 {% from "summary-list/macro.njk" import summaryList %}
 {% from "card/macro.njk" import card %}
 {% from "includes/mark-useful-button.njk" import mark_useful_button %}
+{% from "includes/support-card.njk" import supportCard %}
 
 {% set trust = trustExperience.organisationName %}
 {% set pageName = trust + " – experience with " + aggregationName + " by " + supplierName %}
@@ -77,14 +78,19 @@
                     {% set rows = (rows.push({ key: { text: "Shared documents" }, value: { html: documentsHtml }, classes: "nhsuk-summary-list__row--no-border" }), rows) %}
                 {% endif %}
                 {% set foundUsefulHtml %}
-                    {{ mark_useful_button(person.usefulCount, aggregationName, supplierId, person.evidenceId, person.markedUseful) }}
+                    {{ mark_useful_button(person.usefulCount, aggregationId, person.evidenceId, person.markedUseful) }}
                 {% endset %}
                 {% set rows = (rows.push({ key: { text: "People who found this useful" }, value: { html: foundUsefulHtml }, classes: "nhsuk-summary-list__row--no-border" }), rows) %}
 
                 {% call card({
                     heading: person.name,
                     headingLevel: 3,
-                    headingClasses: "nhsuk-heading-s"
+                    headingClasses: "nhsuk-heading-s",
+                    actions: {
+                        items: [
+                            { text: "Remove", href: removeContactHref, visuallyHiddenText: "yourself as a contact" }
+                        ]
+                    } if person.isCurrentUser
                 }) %}
                 {{ summaryList({ classes: "nhsuk-u-margin-bottom-0", rows: rows }) }}
                 {% endcall %}
@@ -123,16 +129,6 @@
         </div>
     </div>
 
-    <div class="nhsuk-grid-row nhsuk-u-margin-top-5">
-        <div class="nhsuk-grid-column-two-thirds">
-            <p class="nhsuk-u-margin-bottom-2">You can contact our team if you:</p>
-            <ul>
-                <li>have a question or need help using the site</li>
-                <li>disagree with information you find on these pages</li>
-                <li>would like us to update something or make a change</li>
-            </ul>
-            <p>Email <a href="mailto:CompassHelp@dhsc.gov.uk">CompassHelp@dhsc.gov.uk</a></p>
-        </div>
-    </div>
+    {{ supportCard() }}
 
 {% endblock %}

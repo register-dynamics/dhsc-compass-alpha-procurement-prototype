@@ -4,6 +4,9 @@ updates:
     directory: '/'
     schedule:
       interval: 'weekly'
+# Ignore all dependencies in the dhsc-govuk-infrastructure repo as they are managed by the DHSC team
+    ignore:
+      - dependency-name: 'dhsc-govuk-infrastructure/*'
 
   - package-ecosystem: 'npm'
     directory: '/src/beta-app'
@@ -35,3 +38,11 @@ updates:
     directory: '/src/beta-app'
     schedule:
       interval: 'weekly'
+
+# Ignore all dependencies in the alpha prototype as we don't need to actively maintain it now
+  - package-ecosystem: 'npm'
+    directory: '/src/alpha-prototype'
+    schedule:
+      interval: 'weekly'
+    ignore:
+      - dependency-name: '*'

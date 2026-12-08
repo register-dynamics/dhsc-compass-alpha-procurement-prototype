@@ -13,7 +13,7 @@ const paramValues = {
   categoryId: "10027",
   deviceTypeId: "14035",
   supplierId: "65283",
-  aggregationName: "Thermometer tympanic device",
+  aggregationId: "6",
   // University Hospitals Birmingham, which has evidence for the product
   trustId: "6",
   // Thermometers & Probe Covers, in the same or related categories as the
@@ -40,10 +40,10 @@ const routeOverrides = {
     "/category/9990/device-type/35198/supplier/13455/related-trusts/contract/FAKE0019",
   "/device-type/:deviceTypeId/supplier/:supplierId/related-trusts/contract/:contractId":
     "/device-type/35198/supplier/13455/related-trusts/contract/FAKE0019",
-  "/category/:categoryId/device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationName/related-trusts/contract/:contractId":
-    "/category/9990/device-type/35198/supplier/13455/product/Heart%20Rate%20Monitor/related-trusts/contract/FAKE0019",
-  "/device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationName/related-trusts/contract/:contractId":
-    "/device-type/35198/supplier/13455/product/Heart%20Rate%20Monitor/related-trusts/contract/FAKE0019",
+  "/category/:categoryId/device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId/related-trusts/contract/:contractId":
+    "/category/9990/device-type/35198/supplier/13455/product/13/related-trusts/contract/FAKE0019",
+  "/device-type/:deviceTypeId/supplier/:supplierId/product/:aggregationId/related-trusts/contract/:contractId":
+    "/device-type/35198/supplier/13455/product/13/related-trusts/contract/FAKE0019",
 };
 
 // Routes that shouldn't be tested in the main run (sign-out ends the session,

@@ -1,8 +1,6 @@
 import { Request, Response } from "express";
 
 import { db } from "../database/client.js";
-import { Contact, Organisations } from "../database/types.js";
-import { postAddEvidenceContactSelfSchema } from "../models/request-schemas/postAddEvidenceContactSelfSchema.js";
 import { postMarkUsefulSchema } from "../models/request-schemas/postMarkUsefulSchema.js";
 import { Breadcrumb } from "../models/view-models/breadcrumb.js";
 import { getContractDetails } from "../models/view-models/contractDetails.js";
@@ -14,10 +12,14 @@ import {
   getContractWithRef,
 } from "../services/atamisService.js";
 import {
-  getAggregationForProductId,
-  getAggregationWithName,
+  addUserAsContact,
+  getContactState,
+  removeUserAsContact,
+  userHasContactForAggregation,
+} from "../services/evidenceService.js";
+import {
+  getAggregationWithId,
   getEvidenceCardsForProduct,
-  getProductWithId,
   getTrustExperienceForAggregation,
 } from "../services/productsService.js";
 import {
@@ -30,18 +32,23 @@ import {
   getSupplierInSearch,
 } from "./deviceType.controller.js";
 
-// An aggregation is identified by its name and supplier, as different
-// suppliers can use the same aggregation name for unrelated products. It can
-// span several device types (GMDN terms), so a product page is for its
-// products of the device type in the URL.
+// An aggregation can span several device types (GMDN terms), so a product
+// page is for its products of the device type in the URL.
 interface ProductKey {
-  aggregationName: string;
+  aggregationId: number;
   gmdnCode: number;
   supplierId: number;
 }
 
+// A product key that's been found, with the aggregation's name to show
+interface ProductPageKey extends ProductKey {
+  aggregationName: string;
+}
+
 // What differs between reaching a product by search and by browsing
 interface ProductRoute {
+  addContactDoneHref: string;
+  addContactHref: string;
   breadcrumbs: Breadcrumb[];
   deviceType: string;
   deviceTypeHref?: string;
@@ -52,6 +59,7 @@ interface ProductRoute {
   // relatedTrustsHref without the search query string. Its contracts' pages
   // are beneath it.
   relatedTrustsPath: string;
+  removeContactHref: string;
   // The search the product was reached from, to keep on every link
   searchQueryString: string;
   supplierHref?: string;
@@ -66,27 +74,27 @@ type SupplierPage =
 // Returns undefined if the URL doesn't name an aggregation, device type and
 // supplier
 const getProductKeyFromParams = (req: Request): ProductKey | undefined => {
-  const aggregationName = req.params.aggregationName as string | undefined;
+  const aggregationId = Number(req.params.aggregationId);
   const gmdnCode = Number(req.params.deviceTypeId);
   const supplierId = Number(req.params.supplierId);
 
   if (
-    !aggregationName ||
+    !Number.isInteger(aggregationId) ||
     !Number.isInteger(gmdnCode) ||
     !Number.isInteger(supplierId)
   ) {
     return undefined;
   }
 
-  return { aggregationName, gmdnCode, supplierId };
+  return { aggregationId, gmdnCode, supplierId };
 };
 
 const toProductScope = ({
-  aggregationName,
+  aggregationId,
   gmdnCode,
   supplierId,
 }: ProductKey): ProductScope => ({
-  aggregationName,
+  aggregationId,
   gmdnCode,
   manufacturerId: supplierId,
 });
@@ -96,12 +104,12 @@ const toProductScope = ({
 // the supplier's devices of that type.
 const getProductRoute = (
   supplierPage: SupplierPage,
-  { aggregationName }: ProductKey,
+  { aggregationId }: ProductKey,
   supplierHref: string | undefined,
 ): ProductRoute | undefined => {
   if (
     !supplierPage?.devices.some(
-      (device) => device.aggregationName === aggregationName,
+      (device) => device.aggregationId === aggregationId,
     )
   ) {
     return undefined;
@@ -109,10 +117,12 @@ const getProductRoute = (
 
   const { breadcrumbs, searchQueryString, supplier, supplierPath } =
     supplierPage;
-  const productPath = `${supplierPath}/product/${encodeURIComponent(aggregationName)}`;
+  const productPath = `${supplierPath}/product/${String(aggregationId)}`;
   const relatedTrustsPath = `${productPath}/related-trusts`;
 
   return {
+    addContactDoneHref: `${productPath}/add-contact/done${searchQueryString}`,
+    addContactHref: `${productPath}/add-contact${searchQueryString}`,
     breadcrumbs: [
       ...breadcrumbs,
       {
@@ -127,6 +137,7 @@ const getProductRoute = (
     productHref: `${productPath}${searchQueryString}`,
     relatedTrustsHref: `${relatedTrustsPath}${searchQueryString}`,
     relatedTrustsPath,
+    removeContactHref: `${productPath}/remove-contact${searchQueryString}`,
     searchQueryString,
     supplierHref,
     supplierName: supplier.manOrganisationName,
@@ -166,26 +177,52 @@ const getProductFromRequest = async (
   const aggregation =
     key &&
     route &&
-    (await getAggregationWithName(
-      key.aggregationName,
+    (await getAggregationWithId(
+      key.aggregationId,
       key.supplierId,
       key.gmdnCode,
     ));
 
-  if (!key || !route || !aggregation || aggregation.length === 0) {
+  if (!key || !route || !aggregation || aggregation.products.length === 0) {
     res.status(404).render("not-found");
     return undefined;
   }
 
-  return { key, route };
+  const pageKey: ProductPageKey = {
+    ...key,
+    aggregationName: aggregation.aggregation.aggregationName,
+  };
+
+  return { key: pageKey, route };
+};
+
+// After the user removes themselves as a contact, a banner on the page
+// they're sent back to says so, once
+const takeRemovedContactName = (req: Request, pageHref: string) => {
+  const { removedContact } = req.session;
+
+  if (!removedContact) {
+    return undefined;
+  }
+
+  delete req.session.removedContact;
+
+  return removedContact.pageHref === pageHref ? removedContact.name : undefined;
 };
 
 const renderProductPage = async (
+  req: Request,
   res: Response,
-  key: ProductKey,
+  key: ProductPageKey,
   route: ProductRoute,
 ) => {
-  const trustData = await getProductTrustData(toProductScope(key));
+  const userId = req.user?.id;
+  const [trustData, userHasContact] = await Promise.all([
+    getProductTrustData(toProductScope(key)),
+    userId === undefined
+      ? false
+      : userHasContactForAggregation(userId, key.aggregationId),
+  ]);
 
   const productAggregation: ProductAggregation = {
     aggregationName: key.aggregationName,
@@ -196,12 +233,15 @@ const renderProductPage = async (
   };
 
   res.render("product", {
+    addContactHref: route.addContactHref,
     breadcrumbs: route.breadcrumbs,
     deviceTypeHref: route.deviceTypeHref,
     productAggregation,
     relatedTrustsHref: route.relatedTrustsHref,
+    removedContactName: takeRemovedContactName(req, route.productHref),
     supplierHref: route.supplierHref,
     trustsHref: route.trustsHref,
+    userDoesNotHaveContactAdded: !userHasContact,
   });
 };
 
@@ -209,7 +249,7 @@ export const renderProduct = async (req: Request, res: Response) => {
   const product = await getProductFromRequest(req, res, getSearchProductRoute);
 
   if (product) {
-    await renderProductPage(res, product.key, product.route);
+    await renderProductPage(req, res, product.key, product.route);
   }
 };
 
@@ -221,20 +261,199 @@ export const renderProductInCategory = async (req: Request, res: Response) => {
   );
 
   if (product) {
-    await renderProductPage(res, product.key, product.route);
+    await renderProductPage(req, res, product.key, product.route);
   }
+};
+
+// Adding and removing the user as a contact for the branded device
+type ContactHandler = (
+  res: Response,
+  product: { key: ProductPageKey; route: ProductRoute },
+  userId: number,
+  req: Request,
+) => Promise<void>;
+
+const contactHandler =
+  (
+    getRoute: (
+      req: Request,
+      key: ProductKey,
+    ) => Promise<ProductRoute | undefined>,
+    handle: ContactHandler,
+  ) =>
+  async (req: Request, res: Response) => {
+    const userId = req.user?.id;
+
+    if (userId === undefined) {
+      throw new Error("Unable to determine user ID");
+    }
+
+    const product = await getProductFromRequest(req, res, getRoute);
+
+    if (product) {
+      await handle(res, product, userId, req);
+    }
+  };
+
+const renderAddContactPage: ContactHandler = async (
+  res,
+  { key, route },
+  userId,
+) => {
+  const { contact, isContact, organisation } = await getContactState(
+    userId,
+    toProductScope(key),
+  );
+
+  if (isContact) {
+    res.redirect(route.productHref);
+    return;
+  }
+
+  res.render("add-contact/index", {
+    addContactHref: route.addContactHref,
+    contact,
+    name: key.aggregationName,
+    organisationName: organisation.organisationName,
+    pageHref: route.productHref,
+  });
+};
+
+const addContact: ContactHandler = async (res, { key, route }, userId) => {
+  const added = await addUserAsContact(userId, toProductScope(key));
+
+  res.redirect(added ? route.addContactDoneHref : route.productHref);
+};
+
+const renderAddContactDonePage: ContactHandler = async (
+  res,
+  { key, route },
+  userId,
+) => {
+  const { isContact, organisation } = await getContactState(
+    userId,
+    toProductScope(key),
+  );
+
+  if (!isContact) {
+    res.redirect(route.productHref);
+    return;
+  }
+
+  res.render("add-contact/done", {
+    contactDetailsHref: route.getTrustHref(organisation.organisationId),
+    name: key.aggregationName,
+    pageHref: route.productHref,
+  });
+};
+
+const renderRemoveContactPage: ContactHandler = async (
+  res,
+  { key, route },
+  userId,
+) => {
+  const { isContact, organisation } = await getContactState(
+    userId,
+    toProductScope(key),
+  );
+
+  // The link is only on their own card, but the URL still works
+  if (!isContact) {
+    res.redirect(route.productHref);
+    return;
+  }
+
+  res.render("remove-contact/index", {
+    name: key.aggregationName,
+    // Their card, on their trust's page
+    pageHref: route.getTrustHref(organisation.organisationId),
+    removeContactHref: route.removeContactHref,
+  });
+};
+
+const removeContact: ContactHandler = async (
+  res,
+  { key, route },
+  userId,
+  req,
+) => {
+  if (await removeUserAsContact(userId, toProductScope(key))) {
+    req.session.removedContact = {
+      name: key.aggregationName,
+      pageHref: route.productHref,
+    };
+  }
+
+  res.redirect(route.productHref);
+};
+
+export const renderProductAddContact = contactHandler(
+  getSearchProductRoute,
+  renderAddContactPage,
+);
+
+export const renderProductAddContactInCategory = contactHandler(
+  getCategoryProductRoute,
+  renderAddContactPage,
+);
+
+export const postProductAddContact = contactHandler(
+  getSearchProductRoute,
+  addContact,
+);
+
+export const postProductAddContactInCategory = contactHandler(
+  getCategoryProductRoute,
+  addContact,
+);
+
+export const renderProductAddContactDone = contactHandler(
+  getSearchProductRoute,
+  renderAddContactDonePage,
+);
+
+export const renderProductAddContactDoneInCategory = contactHandler(
+  getCategoryProductRoute,
+  renderAddContactDonePage,
+);
+
+// Useful marks are on the link between evidence and a branded device, which
+// the page identifies by aggregation and evidence
+const getAggregationEvidenceId = async (
+  aggregationId: number,
+  evidenceId: number,
+) => {
+  const link = await db
+    .withSchema("app")
+    .selectFrom("aggregation_evidence")
+    .select("aggregationEvidenceId")
+    .where("aggregationId", "=", aggregationId)
+    .where("evidenceId", "=", evidenceId)
+    .executeTakeFirst();
+
+  return link?.aggregationEvidenceId;
+};
+
+const countUsefulMarks = async (aggregationEvidenceId: number) => {
+  const countUseful = await db
+    .withSchema("app")
+    .selectFrom("aggregation_evidence_useful")
+    .select(db.fn.count<string>("userId").as("count"))
+    .where("aggregationEvidenceId", "=", aggregationEvidenceId)
+    .execute();
+
+  // Postgres returns count() as a bigint, which pg gives as a string
+  return Number(countUseful[0].count);
 };
 
 export const postMarkUseful = async (req: Request, res: Response) => {
   const result = postMarkUsefulSchema.safeParse(req.body);
 
   if (!result.success) {
-    return res
-      .status(400)
-      .send("Aggregation name, supplier ID and evidence ID are required");
+    return res.status(400).send("Aggregation ID and evidence ID are required");
   }
 
-  const { aggregationName, evidenceId, supplierId } = result.data;
+  const { aggregationId, evidenceId } = result.data;
 
   // Get the user ID from the session or request context
   const userId = req.user?.id;
@@ -245,28 +464,22 @@ export const postMarkUseful = async (req: Request, res: Response) => {
   }
 
   try {
+    const aggregationEvidenceId = await getAggregationEvidenceId(
+      aggregationId,
+      evidenceId,
+    );
+
+    if (aggregationEvidenceId === undefined) {
+      return res.status(404).send("Evidence not found for this device");
+    }
+
     await db
       .withSchema("app")
-      .insertInto("product_evidence_useful")
-      .values({
-        aggregationName,
-        evidenceId: evidenceId,
-        manufacturerId: supplierId,
-        userId,
-      })
+      .insertInto("aggregation_evidence_useful")
+      .values({ aggregationEvidenceId, userId })
       .execute();
 
-    const countUseful = await db
-      .withSchema("app")
-      .selectFrom("product_evidence_useful")
-      .select(db.fn.count<string>("evidenceId").as("count"))
-      .where("evidenceId", "=", evidenceId)
-      .where("aggregationName", "=", aggregationName)
-      .where("manufacturerId", "=", supplierId)
-      .execute();
-
-    // Postgres returns count() as a bigint, which pg gives as a string
-    const count = Number(countUseful[0].count);
+    const count = await countUsefulMarks(aggregationEvidenceId);
 
     res.status(200).send({ count: count });
   } catch (error) {
@@ -280,12 +493,10 @@ export const postUnmarkUseful = async (req: Request, res: Response) => {
   const result = postMarkUsefulSchema.safeParse(req.body);
 
   if (!result.success) {
-    return res
-      .status(400)
-      .send("Aggregation name, supplier ID and evidence ID are required");
+    return res.status(400).send("Aggregation ID and evidence ID are required");
   }
 
-  const { aggregationName, evidenceId, supplierId } = result.data;
+  const { aggregationId, evidenceId } = result.data;
 
   // Get the user ID from the session or request context
   const userId = req.user?.id;
@@ -296,26 +507,23 @@ export const postUnmarkUseful = async (req: Request, res: Response) => {
   }
 
   try {
+    const aggregationEvidenceId = await getAggregationEvidenceId(
+      aggregationId,
+      evidenceId,
+    );
+
+    if (aggregationEvidenceId === undefined) {
+      return res.status(404).send("Evidence not found for this device");
+    }
+
     await db
       .withSchema("app")
-      .deleteFrom("product_evidence_useful")
-      .where("evidenceId", "=", evidenceId)
-      .where("aggregationName", "=", aggregationName)
-      .where("manufacturerId", "=", supplierId)
+      .deleteFrom("aggregation_evidence_useful")
+      .where("aggregationEvidenceId", "=", aggregationEvidenceId)
       .where("userId", "=", userId)
       .execute();
 
-    const countUseful = await db
-      .withSchema("app")
-      .selectFrom("product_evidence_useful")
-      .select(db.fn.count<string>("evidenceId").as("count"))
-      .where("aggregationName", "=", aggregationName)
-      .where("manufacturerId", "=", supplierId)
-      .where("evidenceId", "=", evidenceId)
-      .execute();
-
-    // Postgres returns count() as a bigint, which pg gives as a string
-    const count = Number(countUseful[0].count);
+    const count = await countUsefulMarks(aggregationEvidenceId);
 
     res.status(200).send({ count: count });
   } catch (error) {
@@ -325,233 +533,10 @@ export const postUnmarkUseful = async (req: Request, res: Response) => {
   }
 };
 
-export const renderAddEvidence = async (req: Request, res: Response) => {
-  const productId = getProductIdFromParams(req);
-
-  if (!productId) {
-    // TODO: Send to better error handling page
-    return res.status(400).send("Valid product ID is required");
-  }
-
-  try {
-    const product = await getProductWithId(productId);
-
-    if (!product) {
-      // TODO: Send to better error handling page
-      return res.status(404).send("Product not found");
-    }
-
-    const userId = req.user?.id;
-
-    if (!userId) {
-      // TODO: Send to better error handling page
-      return res.status(500).send("Unable to determine user ID");
-    }
-
-    const organisation = await getUserOrganisation(userId);
-
-    if (!organisation) {
-      // TODO: Send to better error handling page
-      return res.status(500).send("Unable to determine user's organisation");
-    }
-
-    res.render("product/add-evidence", {
-      organisationName: organisation.organisationName,
-      productId,
-      productName: product.productName,
-    });
-  } catch (error) {
-    console.error("Failed to render add evidence form", error);
-    res.status(500).send("Failed to render add evidence form");
-  }
-};
-
-export const postAddEvidence = async (req: Request, res: Response) => {
-  const productId = getProductIdFromParams(req);
-
-  if (!productId) {
-    // TODO: Send to better error handling page
-    return res.status(400).send("Valid product ID is required");
-  }
-
-  try {
-    const product = await getProductWithId(productId);
-
-    if (!product) {
-      // TODO: Send to better error handling page
-      return res.status(404).send("Product not found");
-    }
-
-    const userId = req.user?.id;
-
-    if (!userId) {
-      // TODO: Send to better error handling page
-      return res.status(500).send("Unable to determine user ID");
-    }
-
-    const organisation = await getUserOrganisation(userId);
-
-    if (!organisation) {
-      // TODO: Send to better error handling page
-      return res.status(500).send("Unable to determine user's organisation");
-    }
-
-    const evidenceId = await createEvidenceCardForOrganisation(
-      organisation.organisationId,
-      productId,
-    );
-
-    res.render("product/add-evidence-success", {
-      evidenceId,
-      organisationName: organisation.organisationName,
-      productId,
-      productName: product.productName,
-    });
-  } catch (error) {
-    console.error("Failed to add evidence", error);
-    res.status(500).send("Failed to add evidence");
-  }
-};
-
-export const renderAddEvidenceContactSelf = async (
-  req: Request,
-  res: Response,
-) => {
-  const productId = getProductIdFromParams(req);
-
-  if (!productId) {
-    // TODO: Send to better error handling page
-    return res.status(400).send("Valid product ID is required");
-  }
-
-  try {
-    const product = await getProductWithId(productId);
-
-    if (!product) {
-      // TODO: Send to better error handling page
-      return res.status(404).send("Product not found");
-    }
-
-    const userId = req.user?.id;
-
-    if (!userId) {
-      // TODO: Send to better error handling page
-      return res.status(500).send("Unable to determine user ID");
-    }
-
-    const organisation = await getUserOrganisation(userId);
-
-    if (!organisation) {
-      // TODO: Send to better error handling page
-      return res.status(500).send("Unable to determine organisation for user");
-    }
-
-    const contact = await getOrCreateContactForUser(userId);
-
-    if (!contact) {
-      // TODO: Send to better error handling page
-      return res.status(500).send("Unable to determine contact for user");
-    }
-
-    res.render("product/add-evidence-contact-self", {
-      contact,
-      organisationName: organisation.organisationName,
-      productId,
-      productName: product.productName,
-    });
-  } catch (error) {
-    console.error("Failed to render add evidence contact form", error);
-    res.status(500).send("Failed to render add evidence contact form");
-  }
-};
-
-export const postAddEvidenceContactSelf = async (
-  req: Request,
-  res: Response,
-) => {
-  const result = postAddEvidenceContactSelfSchema.safeParse(req.body);
-
-  if (!result.success) {
-    // TODO: Send to better error handling page
-    return res.status(400).send("Invalid request body");
-  }
-
-  const contactId = result.data.contactId;
-
-  const productId = getProductIdFromParams(req);
-
-  if (!productId) {
-    // TODO: Send to better error handling page
-    return res.status(400).send("Valid product ID is required");
-  }
-
-  try {
-    const product = await getProductWithId(productId);
-
-    if (!product) {
-      // TODO: Send to better error handling page
-      return res.status(404).send("Product not found");
-    }
-
-    const userId = req.user?.id;
-
-    if (!userId) {
-      // TODO: Send to better error handling page
-      return res.status(500).send("Unable to determine user ID");
-    }
-
-    const organisation = await getUserOrganisation(userId);
-
-    if (!organisation) {
-      // TODO: Send to better error handling page
-      return res.status(500).send("Unable to determine organisation for user");
-    }
-
-    const evidenceCardId = await createEvidenceCardForOrganisation(
-      organisation.organisationId,
-      productId,
-    );
-
-    if (!evidenceCardId) {
-      // TODO: Send to better error handling page
-      return res
-        .status(500)
-        .send("Unable to create evidence card for organisation");
-    }
-
-    if (!contactId) {
-      // TODO: Send to better error handling page
-      return res.status(400).send("Valid contact ID is required");
-    }
-
-    const contact = await getContactForUser(userId);
-
-    if (!contact) {
-      // TODO: Send to better error handling page
-      return res.status(500).send("Unable to determine contact for user");
-    }
-
-    const contactName =
-      `${contact.title ?? ""} ${contact.givenName} ${contact.surname}`.trim();
-
-    await linkContactToEvidence(contactId, evidenceCardId);
-
-    res.render("product/add-evidence-contact-success", {
-      contactName: contactName,
-      organisationName: organisation.organisationName,
-      productId,
-      productName: product.productName,
-    });
-  } catch (error) {
-    console.error("Failed to add evidence contact", error);
-    res.status(500).send("Failed to add evidence contact");
-  }
-};
-
 const renderProductTrustsPage = async (
   req: Request,
   res: Response,
-  key: ProductKey,
+  key: ProductPageKey,
   route: ProductRoute,
 ) => {
   const evidenceCards = await getEvidenceCardsForProduct(
@@ -560,6 +545,7 @@ const renderProductTrustsPage = async (
   );
 
   const viewModel: ProductTrusts = {
+    aggregationId: key.aggregationId,
     aggregationName: key.aggregationName,
     evidenceCards: evidenceCards.map((evidenceCard) => ({
       ...evidenceCard,
@@ -568,7 +554,6 @@ const renderProductTrustsPage = async (
           ? null
           : route.getTrustHref(evidenceCard.organisationId),
     })),
-    supplierId: key.supplierId,
     supplierName: route.supplierName,
   };
 
@@ -609,7 +594,7 @@ export const renderProductTrustsInCategory = async (
 const renderProductRelatedTrustsPage = async (
   req: Request,
   res: Response,
-  key: ProductKey,
+  key: ProductPageKey,
   route: ProductRoute,
 ) => {
   const contracts = await getProductRelatedContracts(toProductScope(key));
@@ -636,7 +621,7 @@ const renderProductRelatedTrustsPage = async (
 const renderProductRelatedContractPage = async (
   req: Request,
   res: Response,
-  key: ProductKey,
+  key: ProductPageKey,
   route: ProductRoute,
 ) => {
   const contractRef = req.params.contractId as string;
@@ -728,15 +713,14 @@ export const renderProductRelatedTrustsInCategory = async (
 const renderProductTrustExperiencePage = async (
   req: Request,
   res: Response,
-  key: ProductKey,
+  key: ProductPageKey,
   route: ProductRoute,
 ) => {
   const organisationId = Number(req.params.trustId);
   const trustExperience =
     Number.isInteger(organisationId) &&
     (await getTrustExperienceForAggregation(
-      key.aggregationName,
-      key.supplierId,
+      key.aggregationId,
       organisationId,
       req.user?.id,
     ));
@@ -752,6 +736,7 @@ const renderProductTrustExperiencePage = async (
   );
 
   res.render("product/trust", {
+    aggregationId: key.aggregationId,
     aggregationName: key.aggregationName,
     breadcrumbs: [
       ...route.breadcrumbs,
@@ -762,7 +747,7 @@ const renderProductTrustExperiencePage = async (
       },
     ],
     contracts,
-    supplierId: key.supplierId,
+    removeContactHref: route.removeContactHref,
     supplierName: route.supplierName,
     trustExperience,
   });
@@ -804,143 +789,22 @@ export const renderProductTrustExperienceInCategory = async (
   }
 };
 
-async function createEvidenceCardForOrganisation(
-  organisationId: number,
-  productId: number,
-): Promise<number> {
-  const genericEvidenceType = 8;
+export const renderProductRemoveContact = contactHandler(
+  getSearchProductRoute,
+  renderRemoveContactPage,
+);
 
-  // Evidence is linked to the product's aggregation rather than the product itself
-  const aggregation = await getAggregationForProductId(productId);
+export const renderProductRemoveContactInCategory = contactHandler(
+  getCategoryProductRoute,
+  renderRemoveContactPage,
+);
 
-  if (!aggregation) {
-    throw new Error(`No aggregation found for product ID ${String(productId)}`);
-  }
+export const postProductRemoveContact = contactHandler(
+  getSearchProductRoute,
+  removeContact,
+);
 
-  const trx = await db.startTransaction().execute();
-
-  try {
-    const evidence = await trx
-      .withSchema("app")
-      .insertInto("evidence")
-      .values({
-        organisationId,
-        typeOfEvidenceId: genericEvidenceType,
-      })
-      .returning("evidenceId")
-      .executeTakeFirstOrThrow();
-
-    await trx
-      .withSchema("app")
-      .insertInto("product_evidence")
-      .values({
-        aggregationName: aggregation.aggregationName,
-        evidenceId: evidence.evidenceId,
-        manufacturerId: aggregation.manufacturerId,
-      })
-      .executeTakeFirstOrThrow();
-
-    await trx.commit().execute();
-    return evidence.evidenceId;
-  } catch (error) {
-    await trx.rollback().execute();
-    throw error;
-  }
-}
-
-async function getContactForUser(userId: number): Promise<Contact | null> {
-  const contact = await db
-    .withSchema("app")
-    .selectFrom("contacts")
-    .selectAll()
-    .where("userId", "=", userId)
-    .executeTakeFirst();
-  return contact ?? null;
-}
-
-async function getOrCreateContactForUser(
-  userId: number,
-): Promise<Contact | null> {
-  const contact = await getContactForUser(userId);
-
-  if (!contact) {
-    const user = await db
-      .withSchema("app")
-      .selectFrom("users")
-      .selectAll()
-      .where("id", "=", userId)
-      .executeTakeFirst();
-
-    if (!user) {
-      throw new Error("Unable to determine user for creating contact");
-    }
-
-    const newContact = await db
-      .withSchema("app")
-      .insertInto("contacts")
-      .values({
-        email: user.username,
-        givenName: user.givenName,
-        phoneNo: null,
-        role: "TODO: Role",
-        surname: user.lastName,
-        title: null,
-        userId: userId,
-      })
-      .returningAll()
-      .executeTakeFirstOrThrow();
-
-    return newContact;
-  }
-
-  return contact;
-}
-
-function getProductIdFromParams(req: Request): null | number {
-  try {
-    const productId = parseInt(req.params.productId as string);
-    return isNaN(productId) ? null : productId;
-  } catch {
-    return null;
-  }
-}
-
-// NOTE: This assumes that the user only belongs to a single organisation
-// We know this probably won't hold true for all users, but it's a reasonable assumption for now that we can fix later
-async function getUserOrganisation(
-  userId: number,
-): Promise<null | Organisations> {
-  const organisation = await db
-    .withSchema("app")
-    .selectFrom("organisations")
-    .selectAll()
-    .innerJoin(
-      "organisation_user",
-      "organisations.organisationId",
-      "organisation_user.organisationId",
-    )
-    .where("organisation_user.userId", "=", userId)
-    .executeTakeFirst();
-  return organisation ?? null;
-}
-
-async function linkContactToEvidence(
-  contactId: number,
-  evidenceId: number,
-): Promise<void> {
-  await db
-    .withSchema("app")
-    .insertInto("evidence_contacts")
-    .values({
-      contactId,
-      discussBusinessCase: false,
-      discussEhrIntegration: false,
-      discussImplementation: false,
-      discussOutcomes: false,
-      discussPharmacyIntegration: false,
-      discussRealWorldUse: false,
-      discussTraining: false,
-      evidenceId,
-    })
-    .executeTakeFirstOrThrow();
-}
+export const postProductRemoveContactInCategory = contactHandler(
+  getCategoryProductRoute,
+  removeContact,
+);

@@ -1,0 +1,42 @@
+{#
+  Add contact details 1.1: confirm removal, from Remove on the user's card
+  on trust-experience.html. Mirrors index.html. Submits to /remove in
+  routes.js, which returns to the device page with a success banner.
+#}
+
+{% extends "mvp/branded-device/_layout.html" %}
+
+{% from "back-link/macro.njk" import backLink %}
+{% from "button/macro.njk" import button %}
+
+{% set pageName = "Remove yourself as a contact for InsuFlow Pro" %}
+{% set mainClasses = "nhsuk-main-wrapper--s" %}
+
+{% block beforeContent %}
+  {{ backLink({
+    href: "/mvp/add-contact-details-2/trust-experience",
+    text: "Back"
+  }) }}
+{% endblock %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <h1 class="nhsuk-heading-l">{{ pageName }}</h1>
+
+    <p>Other NHS trusts will no longer see your details on this device.</p>
+
+    <p>You can add yourself again later.</p>
+
+    <form action="/mvp/add-contact-details-2/remove" method="post" novalidate>
+      {{ button({ text: "Confirm and remove me as a contact" }) }}
+    </form>
+
+    <p><a href="/mvp/add-contact-details-2/trust-experience">Cancel</a></p>
+
+  </div>
+</div>
+
+{% endblock %}

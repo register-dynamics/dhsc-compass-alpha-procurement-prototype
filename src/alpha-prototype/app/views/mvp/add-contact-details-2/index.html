@@ -1,0 +1,72 @@
+{#
+  Add contact details, option 2: first page. Based on
+  sketchpad/experience-contact-only.html, with the contact split into name,
+  email, phone number and job title. No Change links for MVP. The device
+  is named in the heading. Content is the MVP's (Kelvin Simpson, InsuFlow
+  Pro, Manchester) so it matches the signed-in header.
+#}
+
+{% extends "mvp/branded-device/_layout.html" %}
+
+{% from "back-link/macro.njk" import backLink %}
+{% from "button/macro.njk" import button %}
+{% from "summary-list/macro.njk" import summaryList %}
+
+{% set pageName = "Add yourself as a contact for InsuFlow Pro" %}
+{% set mainClasses = "nhsuk-main-wrapper--s" %}
+
+{% block beforeContent %}
+  {{ backLink({
+    href: "/mvp/add-contact-details-2/branded-device",
+    text: "Back"
+  }) }}
+{% endblock %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <h1 class="nhsuk-heading-l">{{ pageName }}</h1>
+
+    {{ summaryList({
+      classes: "nhsuk-u-margin-bottom-6",
+      rows: [
+        {
+          key: { text: "Name" },
+          value: { text: contact.name }
+        },
+        {
+          key: { text: "Email" },
+          value: { text: contact.email }
+        },
+        {
+          key: { text: "Phone number" },
+          value: { text: contact.phone or "Not provided" }
+        },
+        {
+          key: { text: "Job title" },
+          value: { text: contact.jobTitle }
+        },
+        {
+          key: { text: "Trust" },
+          value: { text: "Manchester University NHS Foundation Trust" }
+        }
+      ]
+    }) }}
+
+    <p>Other NHS trusts will see your details on this device, and will be able to contact
+      you about it.</p>
+
+    <p>You can change this later.</p>
+
+    <form action="/mvp/add-contact-details-2/confirm" method="post" novalidate>
+      {{ button({ text: "Confirm and add me as a contact" }) }}
+    </form>
+
+    <p><a href="/mvp/add-contact-details-2/branded-device">Cancel</a></p>
+
+  </div>
+</div>
+
+{% endblock %}

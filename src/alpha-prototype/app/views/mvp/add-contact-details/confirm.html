@@ -1,0 +1,81 @@
+{#
+  Add contact details: confirm a detail from the NHS account. Rendered by
+  routes.js for confirm-name, confirm-email and confirm-trust, which set
+  "page" (question, value, labels, errors, back link).
+#}
+
+{% extends "mvp/branded-device/_layout.html" %}
+
+{% from "back-link/macro.njk" import backLink %}
+{% from "button/macro.njk" import button %}
+{% from "error-summary/macro.njk" import errorSummary %}
+{% from "input/macro.njk" import input %}
+{% from "radios/macro.njk" import radios %}
+
+{% set pageName = page.question %}
+{% set mainClasses = "nhsuk-main-wrapper--s" %}
+{% set idPrefix = "confirm-" + field %}
+{% set correctId = "correct-" + field %}
+
+{% block beforeContent %}
+  {{ backLink({
+    href: "/mvp/add-contact-details/check-details" if change else page.back,
+    text: "Back"
+  }) }}
+{% endblock %}
+
+{% block content %}
+
+{% set correctHtml %}
+  {{ input({
+    label: { text: page.label },
+    id: correctId,
+    name: correctName,
+    value: data[correctName],
+    type: page.inputType,
+    autocomplete: page.autocomplete,
+    spellcheck: false,
+    errorMessage: { text: errors.correct } if errors and errors.correct
+  }) }}
+{% endset %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    {% if errors %}
+      {{ errorSummary({
+        titleText: "There is a problem",
+        errorList: [
+          { text: errors.answer, href: "#" + idPrefix } if errors.answer else { text: errors.correct, href: "#" + correctId }
+        ]
+      }) }}
+    {% endif %}
+
+    <form action="/mvp/add-contact-details/confirm-{{ field }}{{ '?change=true' if change }}" method="post" novalidate>
+
+      {{ radios({
+        name: answerName,
+        idPrefix: idPrefix,
+        value: data[answerName],
+        fieldset: {
+          legend: {
+            html: '<span class="nhsuk-caption-l">' + device.name + '</span>' + pageName,
+            classes: "nhsuk-fieldset__legend--l",
+            isPageHeading: true
+          }
+        },
+        errorMessage: { text: errors.answer } if errors and errors.answer,
+        items: [
+          { value: "yes", text: "Yes" },
+          { value: "no", text: "No", conditional: { html: correctHtml } }
+        ]
+      }) }}
+
+      {{ button({ text: "Continue" }) }}
+
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}

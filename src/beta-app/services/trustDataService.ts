@@ -34,12 +34,23 @@ import {
 //
 // Every other contract for the page's term or a related term - with the
 // page's supplier, if it has one - is a possible match, on the related card.
+//
+// Evidence is added either for a branded device (an aggregation) or for a
+// supplier's devices of a GMDN term as a whole (Supplier + Device Type). It's
+// on a card wherever those devices are: branded device evidence on its
+// aggregation's cards, and Supplier + Device Type evidence on the cards for
+// the supplier, for every supplier, or for related terms. As it isn't about
+// any one device, it's on the product page's related card, not its exact
+// card.
 
 // A product page is for an aggregation under one GMDN term, as an aggregation
 // can span several. Evidence is linked to the whole aggregation, but contracts
 // and related devices are found from the page's term alone.
-export interface ProductScope extends SupplierAggregation {
+export interface ProductScope {
+  aggregationId: number;
   gmdnCode: number;
+  // The aggregation's supplier
+  manufacturerId: number;
 }
 
 export interface RelatedContract {
@@ -48,13 +59,6 @@ export interface RelatedContract {
   primaryCategory: string;
   startDate: Date;
   trust: string;
-}
-
-// An aggregation is identified by its name and supplier, as different
-// suppliers can use the same aggregation name for unrelated products
-export interface SupplierAggregation {
-  aggregationName: string;
-  manufacturerId: number;
 }
 
 export interface TrustData {
@@ -91,6 +95,17 @@ interface ContractScope {
   relatedGmdnCodes: number[];
 }
 
+// The evidence a card counts
+interface EvidenceScope {
+  // Evidence added for any of these branded devices
+  aggregationIds: number[];
+  // Only this supplier's Supplier + Device Type evidence. Leave out for
+  // every supplier's.
+  manufacturerId?: number;
+  // Evidence added at Supplier + Device Type level for any of these terms
+  supplierGmdnCodes: number[];
+}
+
 export const getProductTrustData = async (
   product: ProductScope,
 ): Promise<TrustDataCards> => {
@@ -104,20 +119,21 @@ export const getProductTrustData = async (
     getContracts(contractScope),
   ]);
 
-  const aggregation: SupplierAggregation = {
-    aggregationName: product.aggregationName,
-    manufacturerId: product.manufacturerId,
-  };
-
   const [exact, related] = await Promise.all([
-    getTrustData([aggregation], contracts.exact),
     getTrustData(
-      // Evidence is for the whole aggregation, so it's all on the exact card,
-      // even where the aggregation is also under a related term
-      supplierAggregations.filter(
-        ({ aggregationName }) =>
-          aggregationName !== aggregation.aggregationName,
-      ),
+      { aggregationIds: [product.aggregationId], supplierGmdnCodes: [] },
+      contracts.exact,
+    ),
+    getTrustData(
+      {
+        // Evidence is for the whole aggregation, so it's all on the exact
+        // card, even where the aggregation is also under a related term
+        aggregationIds: supplierAggregations.filter(
+          (aggregationId) => aggregationId !== product.aggregationId,
+        ),
+        manufacturerId: product.manufacturerId,
+        supplierGmdnCodes: [product.gmdnCode, ...relatedGmdnCodes],
+      },
       contracts.related,
     ),
   ]);
@@ -180,14 +196,24 @@ export const getDeviceTypeTrustData = async (
   );
 
   const [exact, related] = await Promise.all([
-    getTrustData(exactAggregations, contracts.exact),
     getTrustData(
-      // An aggregation can span several GMDN terms, so one that's also for
-      // this term is on the exact card
-      relatedAggregations.filter(
-        (related) =>
-          !exactAggregations.some((exact) => isSameAggregation(exact, related)),
-      ),
+      {
+        aggregationIds: exactAggregations,
+        manufacturerId,
+        supplierGmdnCodes: [gmdnCode],
+      },
+      contracts.exact,
+    ),
+    getTrustData(
+      {
+        // An aggregation can span several GMDN terms, so one that's also for
+        // this term is on the exact card
+        aggregationIds: relatedAggregations.filter(
+          (aggregationId) => !exactAggregations.includes(aggregationId),
+        ),
+        manufacturerId,
+        supplierGmdnCodes: relatedGmdnCodes,
+      },
       contracts.related,
     ),
   ]);
@@ -212,7 +238,14 @@ export const getDeviceTypeTrustCards = async (
     }),
   ]);
 
-  return await getTrustCards(aggregations, contracts.exact);
+  return await getTrustCards(
+    {
+      aggregationIds: aggregations,
+      manufacturerId,
+      supplierGmdnCodes: [gmdnCode],
+    },
+    contracts.exact,
+  );
 };
 
 // The contracts counted on the device type page's related card. Leave out
@@ -314,10 +347,11 @@ export const getRelatedGmdnCodes = async (
   return rows.map((row) => row.gmdnCode);
 };
 
+// The IDs of aggregations with a product under any of the GMDN terms
 const getAggregationsWithGmdnCodes = async (
   gmdnCodes: number[],
   manufacturerId?: number,
-): Promise<SupplierAggregation[]> => {
+): Promise<number[]> => {
   if (gmdnCodes.length === 0) {
     return [];
   }
@@ -326,7 +360,7 @@ const getAggregationsWithGmdnCodes = async (
     .withSchema("external")
     .selectFrom("products as p")
     .innerJoin("device_type as dt", "dt.deviceId", "p.deviceId")
-    .select(["p.aggregationName", "p.manufacturerId"])
+    .select("p.aggregationId")
     .distinct()
     .where("dt.gmdnCode", "in", gmdnCodes);
 
@@ -336,21 +370,15 @@ const getAggregationsWithGmdnCodes = async (
 
   const rows = await query.execute();
 
-  return rows.flatMap(({ aggregationName, manufacturerId }) =>
-    aggregationName ? [{ aggregationName, manufacturerId }] : [],
-  );
+  return rows.map((row) => row.aggregationId);
 };
 
-const isSameAggregation = (a: SupplierAggregation, b: SupplierAggregation) =>
-  a.aggregationName === b.aggregationName &&
-  a.manufacturerId === b.manufacturerId;
-
-// Evidence linked to any of the aggregations, and the given contracts
+// The evidence in the scope, and the given contracts
 const getTrustData = async (
-  evidenceAggregations: SupplierAggregation[],
+  evidenceScope: EvidenceScope,
   contracts: Contract[],
 ): Promise<TrustData> => {
-  const evidence = await getEvidenceData(evidenceAggregations);
+  const evidence = await getEvidenceData(evidenceScope);
 
   // Atamis names trusts as contracting authorities, which are matched to
   // organisations by name
@@ -367,16 +395,20 @@ const getTrustData = async (
   };
 };
 
-// 1 row per piece of evidence linked to any of the aggregations
-const getEvidenceRows = async (aggregations: SupplierAggregation[]) => {
-  if (aggregations.length === 0) {
+// 1 row per piece of evidence in the scope
+const getEvidenceRows = async ({
+  aggregationIds,
+  manufacturerId,
+  supplierGmdnCodes,
+}: EvidenceScope) => {
+  if (aggregationIds.length === 0 && supplierGmdnCodes.length === 0) {
     return [];
   }
 
   return await db
     .withSchema("app")
-    .selectFrom("product_evidence as pe")
-    .innerJoin("evidence as e", "e.evidenceId", "pe.evidenceId")
+    .selectFrom("aggregation_evidence as ae")
+    .innerJoin("evidence as e", "e.evidenceId", "ae.evidenceId")
     .innerJoin("organisations as o", "o.organisationId", "e.organisationId")
     .select([
       "e.evidenceId",
@@ -385,27 +417,30 @@ const getEvidenceRows = async (aggregations: SupplierAggregation[]) => {
       "o.organisationName",
     ])
     .distinct()
-    // A device type can have thousands of aggregations. As a list of tuples,
-    // they'd be an OR for each one, which runs out of stack in Postgres, so
-    // they're passed as 2 arrays instead.
-    .where(
-      sql<boolean>`(pe.aggregation_name, pe.manufacturer_id) IN (
-        SELECT * FROM unnest(
-          ${aggregations.map((a) => a.aggregationName)}::varchar[],
-          ${aggregations.map((a) => a.manufacturerId)}::integer[]
-        )
-      )`,
+    .where((eb) =>
+      eb.or([
+        // A device type can have thousands of aggregations, so they're passed
+        // as 1 array parameter rather than a parameter each
+        sql<boolean>`ae.aggregation_id = ANY(${aggregationIds}::integer[])`,
+        eb.and([
+          eb("ae.aggregationId", "is", null),
+          sql<boolean>`ae.gmdn_code = ANY(${supplierGmdnCodes}::integer[])`,
+          ...(manufacturerId === undefined
+            ? []
+            : [eb("ae.manufacturerId", "=", manufacturerId)]),
+        ]),
+      ]),
     )
     .execute();
 };
 
-// 1 card for each trust with evidence linked to any of the aggregations or
-// with any of the contracts, A to Z
+// 1 card for each trust with evidence in the scope or with any of the
+// contracts, A to Z
 const getTrustCards = async (
-  aggregations: SupplierAggregation[],
+  evidenceScope: EvidenceScope,
   contracts: Contract[],
 ): Promise<TrustCard[]> => {
-  const evidenceRows = await getEvidenceRows(aggregations);
+  const evidenceRows = await getEvidenceRows(evidenceScope);
   const evidenceIds = evidenceRows.map((row) => row.evidenceId);
 
   const contractCounts = countContractsByTrust(contracts);
@@ -484,8 +519,8 @@ const getTrustCards = async (
     );
 };
 
-const getEvidenceData = async (aggregations: SupplierAggregation[]) => {
-  const evidenceRows = await getEvidenceRows(aggregations);
+const getEvidenceData = async (evidenceScope: EvidenceScope) => {
+  const evidenceRows = await getEvidenceRows(evidenceScope);
 
   if (evidenceRows.length === 0) {
     return { documentCounts: [], organisationNames: [], peopleCount: 0 };
@@ -573,7 +608,6 @@ const getContracts = async ({
               INNER JOIN external.products p ON p.device_id = dt.device_id
               WHERE dt.gmdn_code = ct.gmdn_code
                 AND dt.manufacturer_id = cm.manufacturer_id
-                AND p.aggregation_name IS NOT NULL
             )
         )
       ) AS is_exact

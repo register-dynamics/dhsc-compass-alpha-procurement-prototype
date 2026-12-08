@@ -58,7 +58,7 @@ describe("Trust data service", () => {
   describe("getProductTrustData", () => {
     it("counts the supplier's contracts for related terms only on the related card", async () => {
       const { exact, related } = await getProductTrustData({
-        aggregationName: "InsuFlow Pro",
+        aggregationId: 10, // InsuFlow Pro
         gmdnCode: 35839,
         manufacturerId: 95632,
       });
@@ -71,7 +71,7 @@ describe("Trust data service", () => {
 
     it("counts a single-term contract as exact when it's the supplier's only aggregation for the term", async () => {
       const { exact, related } = await getProductTrustData({
-        aggregationName: "Aorta BP Monitor",
+        aggregationId: 15, // Aorta BP Monitor
         gmdnCode: 63088,
         manufacturerId: 13455,
       });
@@ -83,7 +83,7 @@ describe("Trust data service", () => {
 
     it("counts a single-term contract as exact when the supplier has other aggregations for the term", async () => {
       const { exact, related } = await getProductTrustData({
-        aggregationName: "Heart Rate Monitor",
+        aggregationId: 13, // Heart Rate Monitor
         gmdnCode: 35198,
         manufacturerId: 13455,
       });
@@ -94,17 +94,19 @@ describe("Trust data service", () => {
         peopleCount: 4,
         trustCount: 3,
       });
-      // Heart Pro and Pacemaker have the same term, Aorta BP Monitor a related one
+      // Heart Pro and Pacemaker have the same term, Aorta BP Monitor a related
+      // one. Guy's evidence for Aorta Solutions' BP monitoring systems as a
+      // whole adds a person but not a trust, as Guy's is on Heart Pro too.
       expect(related).toMatchObject({
         contractCount: 3,
-        peopleCount: 10,
+        peopleCount: 12,
         trustCount: 9,
       });
     });
 
     it("only counts contracts for the product's own device type when its aggregation spans several", async () => {
       const lepton = {
-        aggregationName: "Lepton Series",
+        aggregationId: 16, // Lepton Series
         manufacturerId: 30512,
       };
 
@@ -130,7 +132,7 @@ describe("Trust data service", () => {
   describe("getProductRelatedContracts", () => {
     it("lists the contracts counted on the related card", async () => {
       const aggregation = {
-        aggregationName: "Heart Rate Monitor",
+        aggregationId: 13, // Heart Rate Monitor
         gmdnCode: 35198,
         manufacturerId: 13455,
       };
@@ -176,10 +178,12 @@ describe("Trust data service", () => {
       const { exact, related } = await getDeviceTypeTrustData(35198, 13455);
 
       expect(exact).toMatchObject({ contractCount: 1, trustCount: 7 });
+      // Barts on Aorta BP Monitor, and Guy's for Aorta Solutions' BP
+      // monitoring systems as a whole, a related term
       expect(related).toMatchObject({
         contractCount: 3,
-        peopleCount: 1,
-        trustCount: 4,
+        peopleCount: 2,
+        trustCount: 5,
       });
     });
 
@@ -221,7 +225,7 @@ describe("Trust data service", () => {
           (card) => card.organisationName === "Barts Health NHS Trust",
         ),
       ).toEqual({
-        contactCount: 1,
+        contactCount: 2,
         organisationId: expect.any(Number) as number,
         organisationName: "Barts Health NHS Trust",
         procured: true,
@@ -258,6 +262,46 @@ describe("Trust data service", () => {
       // 45123 has nothing for 35198, so FAKE0020 is related
       expect(contracts.map((c) => c.contractRef)).toContain("FAKE0020");
       expect(contracts.map((c) => c.contractRef)).not.toContain("FAKE0006");
+    });
+  });
+
+  // Barts has evidence for Praxis & Co's cruciate-retaining total knees as a
+  // whole. Praxis Total Knee is its only one, with evidence from NJR,
+  // Northumbria and UHB, and the term has no related terms.
+  describe("evidence added at Supplier + Device Type level", () => {
+    it("is counted on the supplier's exact card", async () => {
+      const { exact } = await getDeviceTypeTrustData(33665, 91326);
+
+      expect(exact).toMatchObject({ peopleCount: 6, trustCount: 4 });
+    });
+
+    it("is counted on the device type's exact card", async () => {
+      const { exact } = await getDeviceTypeTrustData(33665);
+
+      expect(exact).toMatchObject({ peopleCount: 6, trustCount: 4 });
+    });
+
+    it("is counted on the related card of the supplier's branded devices, not their exact card", async () => {
+      const { exact, related } = await getProductTrustData({
+        aggregationId: 3, // Praxis Total Knee
+        gmdnCode: 33665,
+        manufacturerId: 91326,
+      });
+
+      expect(exact).toMatchObject({ peopleCount: 5, trustCount: 3 });
+      expect(related).toMatchObject({ peopleCount: 1, trustCount: 1 });
+    });
+
+    it("gives the trust a card on the supplier's trusts page", async () => {
+      const cards = await getDeviceTypeTrustCards(33665, 91326);
+
+      expect(cards).toContainEqual(
+        expect.objectContaining({
+          contactCount: 1,
+          organisationName: "Barts Health NHS Trust",
+          sharedDocuments: [],
+        }),
+      );
     });
   });
 });

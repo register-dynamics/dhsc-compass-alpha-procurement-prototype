@@ -1,5 +1,5 @@
 import { db } from "../database/client.js";
-import { Product, Search } from "../database/types.js";
+import { Aggregation, Product } from "../database/types.js";
 import { EvidenceCard } from "../models/evidenceCard.js";
 import {
   TrustExperience,
@@ -18,53 +18,35 @@ export const getProductsByDeviceId = async (deviceId: number) => {
     .execute();
 };
 
-export const getProductWithId = async (
-  productId: number,
-): Promise<null | Search> => {
-  const product = await db
-    .withSchema("external")
-    .selectFrom("search")
-    .selectAll()
-    .where("productId", "=", productId)
-    .executeTakeFirst();
-  return product ?? null;
-};
-
-export const getAggregationForProductId = async (
-  productId: number,
-): Promise<null | { aggregationName: string; manufacturerId: number }> => {
-  const product = await db
-    .withSchema("external")
-    .selectFrom("products")
-    .select(["aggregationName", "manufacturerId"])
-    .where("productId", "=", productId)
-    .executeTakeFirst();
-  return product?.aggregationName
-    ? {
-        aggregationName: product.aggregationName,
-        manufacturerId: product.manufacturerId,
-      }
-    : null;
-};
-
-// Different suppliers can use the same aggregation name for unrelated
-// products, so an aggregation is identified by its name and supplier. An
-// aggregation can span several GMDN terms, so only its products under the
-// given one are returned.
-export const getAggregationWithName = async (
-  aggregationName: string,
+// Returns null unless the aggregation is the supplier's. Its products can be
+// under several GMDN terms, so only those under the given one are returned.
+export const getAggregationWithId = async (
+  aggregationId: number,
   manufacturerId: number,
   gmdnCode: number,
-): Promise<Product[]> => {
-  return await db
+): Promise<null | { aggregation: Aggregation; products: Product[] }> => {
+  const aggregation = await db
+    .withSchema("external")
+    .selectFrom("aggregation")
+    .selectAll()
+    .where("aggregationId", "=", aggregationId)
+    .where("manufacturerId", "=", manufacturerId)
+    .executeTakeFirst();
+
+  if (!aggregation) {
+    return null;
+  }
+
+  const products = await db
     .withSchema("external")
     .selectFrom("products as p")
     .innerJoin("device_type as dt", "dt.deviceId", "p.deviceId")
     .selectAll("p")
-    .where("p.aggregationName", "=", aggregationName)
-    .where("p.manufacturerId", "=", manufacturerId)
+    .where("p.aggregationId", "=", aggregationId)
     .where("dt.gmdnCode", "=", gmdnCode)
     .execute();
+
+  return { aggregation, products };
 };
 
 // Evidence is linked to the whole aggregation, but contracts only count if
@@ -73,14 +55,14 @@ export const getEvidenceCardsForProduct = async (
   product: ProductScope,
   userId?: number,
 ): Promise<EvidenceCard[]> => {
-  const { aggregationName, manufacturerId } = product;
+  const { aggregationId } = product;
 
   // Contacts and documents are counted in separate queries so the joins
   // don't fan out against each other.
   const evidenceRows = await db
     .withSchema("app")
-    .selectFrom("product_evidence as pe")
-    .innerJoin("evidence as e", "e.evidenceId", "pe.evidenceId")
+    .selectFrom("aggregation_evidence as ae")
+    .innerJoin("evidence as e", "e.evidenceId", "ae.evidenceId")
     .innerJoin("organisations as o", "o.organisationId", "e.organisationId")
     .leftJoin("evidence_contacts as ec", "ec.evidenceId", "e.evidenceId")
     .select((eb) => [
@@ -90,8 +72,7 @@ export const getEvidenceCardsForProduct = async (
       "e.procured",
       eb.fn.count<string>("ec.contactId").distinct().as("contactCount"),
     ])
-    .where("pe.aggregationName", "=", aggregationName)
-    .where("pe.manufacturerId", "=", manufacturerId)
+    .where("ae.aggregationId", "=", aggregationId)
     .groupBy(["e.evidenceId", "o.organisationName"])
     .execute();
 
@@ -104,8 +85,7 @@ export const getEvidenceCardsForProduct = async (
       ? await getCardsForEvidence(
           evidenceRows,
           contractCounts,
-          aggregationName,
-          manufacturerId,
+          aggregationId,
           userId,
         )
       : [];
@@ -137,8 +117,7 @@ const getCardsForEvidence = async (
     procured: boolean | null;
   }[],
   contractCounts: Map<string, number>,
-  aggregationName: string,
-  manufacturerId: number,
+  aggregationId: number,
   userId?: number,
 ): Promise<EvidenceCard[]> => {
   const documentRows = await db
@@ -162,23 +141,27 @@ const getCardsForEvidence = async (
 
   const usefulRows = await db
     .withSchema("app")
-    .selectFrom("product_evidence_useful")
+    .selectFrom("aggregation_evidence_useful as u")
+    .innerJoin(
+      "aggregation_evidence as ae",
+      "ae.aggregationEvidenceId",
+      "u.aggregationEvidenceId",
+    )
     .select((eb) => [
-      "evidenceId",
+      "ae.evidenceId",
       eb.fn.countAll<string>().as("count"),
       eb.fn
         .countAll<string>()
-        .filterWhere("userId", "=", userId ?? null)
+        .filterWhere("u.userId", "=", userId ?? null)
         .as("markedCount"),
     ])
-    .where("aggregationName", "=", aggregationName)
-    .where("manufacturerId", "=", manufacturerId)
+    .where("ae.aggregationId", "=", aggregationId)
     .where(
-      "evidenceId",
+      "ae.evidenceId",
       "in",
       evidenceRows.map((row) => row.evidenceId),
     )
-    .groupBy("evidenceId")
+    .groupBy("ae.evidenceId")
     .execute();
 
   return evidenceRows.map((row) => {
@@ -248,8 +231,7 @@ const discussTopics = [
 
 // Returns undefined if the organisation doesn't exist
 export const getTrustExperienceForAggregation = async (
-  aggregationName: string,
-  manufacturerId: number,
+  aggregationId: number,
   organisationId: number,
   userId?: number,
 ): Promise<TrustExperience | undefined> => {
@@ -266,16 +248,15 @@ export const getTrustExperienceForAggregation = async (
 
   const evidenceRows = await db
     .withSchema("app")
-    .selectFrom("product_evidence as pe")
-    .innerJoin("evidence as e", "e.evidenceId", "pe.evidenceId")
+    .selectFrom("aggregation_evidence as ae")
+    .innerJoin("evidence as e", "e.evidenceId", "ae.evidenceId")
     .select([
       "e.evidenceId",
       "e.procured",
       "e.assessmentDate",
       "e.wardDepartment",
     ])
-    .where("pe.aggregationName", "=", aggregationName)
-    .where("pe.manufacturerId", "=", manufacturerId)
+    .where("ae.aggregationId", "=", aggregationId)
     .where("e.organisationId", "=", organisationId)
     .orderBy("e.evidenceId", "asc")
     .execute();
@@ -300,6 +281,7 @@ export const getTrustExperienceForAggregation = async (
         "c.role",
         "c.email",
         "c.phoneNo",
+        "c.userId",
       ])
       .where("ec.evidenceId", "in", evidenceIds)
       .orderBy("c.surname", "asc")
@@ -315,19 +297,23 @@ export const getTrustExperienceForAggregation = async (
       .execute(),
     db
       .withSchema("app")
-      .selectFrom("product_evidence_useful")
+      .selectFrom("aggregation_evidence_useful as u")
+      .innerJoin(
+        "aggregation_evidence as ae",
+        "ae.aggregationEvidenceId",
+        "u.aggregationEvidenceId",
+      )
       .select((eb) => [
-        "evidenceId",
+        "ae.evidenceId",
         eb.fn.countAll<string>().as("count"),
         eb.fn
           .countAll<string>()
-          .filterWhere("userId", "=", userId ?? null)
+          .filterWhere("u.userId", "=", userId ?? null)
           .as("markedCount"),
       ])
-      .where("aggregationName", "=", aggregationName)
-      .where("manufacturerId", "=", manufacturerId)
-      .where("evidenceId", "in", evidenceIds)
-      .groupBy("evidenceId")
+      .where("ae.aggregationId", "=", aggregationId)
+      .where("ae.evidenceId", "in", evidenceIds)
+      .groupBy("ae.evidenceId")
       .execute(),
   ]);
 
@@ -360,6 +346,7 @@ export const getTrustExperienceForAggregation = async (
       happyToDiscuss: discussTopics
         .filter(([key]) => rows.some((row) => row[key]))
         .map(([, label]) => label),
+      isCurrentUser: userId !== undefined && contact.userId === userId,
       markedUseful: Number(useful?.markedCount ?? 0) > 0,
       name: [contact.title, contact.givenName, contact.surname]
         .filter(Boolean)

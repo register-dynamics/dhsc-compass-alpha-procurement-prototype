@@ -5,14 +5,14 @@ import { Generated, Selectable } from "kysely";
 import type { EvidenceContact } from "../models/evidenceContact.js";
 export interface Database {
   contacts: ContactTable;
-  product_evidence: ProductEvidenceTable;
+  aggregation_evidence: AggregationEvidenceTable;
   evidence_type: EvidenceTypeTable;
   evidence: EvidenceTable;
   document_type: DocumentTypeTable;
   documents: DocumentTable;
   organisation_details: OrganisationDetailsTable;
   evidence_contacts: EvidenceContactsTable;
-  product_evidence_useful: ProductEvidenceUsefulTable;
+  aggregation_evidence_useful: AggregationEvidenceUsefulTable;
   search: SearchTable;
   aggregation_search: AggregationSearchTable;
   device_type_search: DeviceTypeSearchTable;
@@ -24,8 +24,9 @@ export interface Database {
   // external schema
   gmdn_category: GmdnCategoryTable;
   gmdn_category_term: GmdnCategoryTermTable;
-  gmdn: GmdnTable;
+  gmdn_term: GmdnTermTable;
   device_type: DeviceTypeTable;
+  aggregation: AggregationTable;
   products: ProductTable;
   atamis_contracts: AtamisContractTable;
   atamis_to_gmdn: AtamisToGmdnMappingTable;
@@ -46,12 +47,19 @@ export interface ContactTable {
   userId: null | number;
 }
 
-export type ProductEvidence = Selectable<ProductEvidenceTable>;
+export type AggregationEvidence = Selectable<AggregationEvidenceTable>;
 
-export interface ProductEvidenceTable {
-  aggregationName: string;
-  manufacturerId: number;
+// Evidence added to a branded device has an aggregationId. Evidence added at
+// Supplier + Device Type level doesn't. Every link has the supplier and device
+// type (GMDN code), so evidence on a branded device can also be found from its
+// Supplier + Device Type.
+export interface AggregationEvidenceTable {
+  aggregationEvidenceId: Generated<number>;
   evidenceId: number;
+  manufacturerId: number;
+  // Null only for a branded device whose device type has no GMDN code
+  gmdnCode: null | number;
+  aggregationId: null | number;
 }
 
 export type EvidenceType = Selectable<EvidenceTypeTable>;
@@ -120,12 +128,11 @@ export interface EvidenceContactsTable {
   discussEhrIntegration: boolean;
 }
 
-export type ProductEvidenceUseful = Selectable<ProductEvidenceUsefulTable>;
+export type AggregationEvidenceUseful =
+  Selectable<AggregationEvidenceUsefulTable>;
 
-export interface ProductEvidenceUsefulTable {
-  aggregationName: string;
-  manufacturerId: number;
-  evidenceId: number;
+export interface AggregationEvidenceUsefulTable {
+  aggregationEvidenceId: number;
   userId: number;
   dateMarkedUseful: Generated<Date>;
 }
@@ -153,8 +160,8 @@ export interface SearchTable {
 export type AggregationSearch = Selectable<AggregationSearchTable>;
 
 export interface AggregationSearchTable {
+  aggregationId: number;
   aggregationName: string;
-  manufacturerId: number;
   manufacturerName: null | string;
   manufacturerCountry: null | string;
   aggregationType: null | string;
@@ -175,13 +182,8 @@ export interface DeviceTypeSearchTable {
   gmdnTermName: string;
   manufacturerId: number;
   manufacturerName: string;
-  aggregationName: string;
-  aggregationType: null | string;
-  productCount: number;
-  deviceIds: number[];
-  brandTradeNames: string[];
-  models: string[];
-  productCodes: string[];
+  // Number of the supplier's aggregations of this device type
+  deviceCount: number;
   searchDoc: string;
 }
 
@@ -212,6 +214,7 @@ export type OrganisationUser = Selectable<OrganisationUserTable>;
 export interface OrganisationUserTable {
   organisationId: number;
   userId: number;
+  createdAt: Generated<Date>;
 }
 
 export type OrganisationContact = Selectable<OrganisationContactTable>;
@@ -246,9 +249,9 @@ export interface GmdnCategoryTermTable {
   termCode: number;
 }
 
-export type Gmdn = Selectable<GmdnTable>;
+export type GmdnTerm = Selectable<GmdnTermTable>;
 
-export interface GmdnTable {
+export interface GmdnTermTable {
   gmdnCode: number;
   gmdnTermName: string;
 }
@@ -275,8 +278,17 @@ export interface ProductTable {
   model: null | string;
   productCode: null | string;
   manufacturerId: number;
-  aggregationName: null | string;
-  aggregationType: null | string;
+  aggregationId: number;
+}
+
+export type Aggregation = Selectable<AggregationTable>;
+
+export interface AggregationTable {
+  aggregationId: number;
+  deviceId: number;
+  manufacturerId: number;
+  aggregationName: string;
+  aggregationType: string;
 }
 
 export type AtamisContract = Selectable<AtamisContractTable>;

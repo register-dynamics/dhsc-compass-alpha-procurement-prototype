@@ -124,7 +124,7 @@
                                     Device
                                     </dt>
                                     <dd class="nhsuk-summary-list__value">
-                                    {{ result.aggregationName }}
+                                    {{ result.deviceCount }} {{ "device" if result.deviceCount == 1 else "devices" }}
                                     </dd>
                                 </div>
                             </dl>

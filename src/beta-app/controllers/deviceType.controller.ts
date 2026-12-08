@@ -11,6 +11,12 @@ import {
 import { getRelatedContractsTable } from "../models/view-models/relatedContractsTable.js";
 import { getContractWithRef } from "../services/atamisService.js";
 import {
+  addUserAsContact,
+  ContactScope,
+  getContactState,
+  userHasContactForDeviceTypeAndSupplier,
+} from "../services/evidenceService.js";
+import {
   getBrowsePathForDeviceType,
   getGmdnTermsBeneathCategory,
   getGmdnTermWithCode,
@@ -255,7 +261,7 @@ const withProductHrefs = (
 ) =>
   devices.map((device) => ({
     ...device,
-    href: `${productPathPrefix}/product/${encodeURIComponent(device.aggregationName)}${searchQueryString}`,
+    href: `${productPathPrefix}/product/${String(device.aggregationId)}${searchQueryString}`,
   }));
 
 // The supplier's devices of this type, for the path in the URL. Returns
@@ -346,25 +352,157 @@ type SupplierPage =
 const renderSupplierPage = async (
   res: Response,
   supplierPage: SupplierPage,
+  userId: number | undefined,
 ) => {
   if (!supplierPage) {
     res.status(404).render("not-found");
     return;
   }
 
-  const { searchQueryString, supplierPath } = supplierPage;
-  const trustData = await getDeviceTypeTrustData(
-    supplierPage.deviceTypeId,
-    supplierPage.supplier.manufacturerId,
-  );
+  const { deviceTypeId, searchQueryString, supplier, supplierPath } =
+    supplierPage;
+  const [trustData, userHasContact] = await Promise.all([
+    getDeviceTypeTrustData(deviceTypeId, supplier.manufacturerId),
+    userId === undefined
+      ? false
+      : userHasContactForDeviceTypeAndSupplier(
+          userId,
+          deviceTypeId,
+          supplier.manufacturerId,
+        ),
+  ]);
 
   res.render("device-type/supplier", {
     ...supplierPage,
+    addContactHref: `${supplierPath}/add-contact${searchQueryString}`,
     relatedTrustsHref: `${supplierPath}/related-trusts${searchQueryString}`,
     trustData,
     trustsHref: `${supplierPath}/trusts${searchQueryString}`,
+    userDoesNotHaveContactAdded: !userHasContact,
   });
 };
+
+type AddContactHandler = (
+  res: Response,
+  supplierPage: NonNullable<SupplierPage>,
+  userId: number,
+) => Promise<void>;
+
+const getSupplierAddContact = ({
+  deviceTypeId,
+  gmdnTerm,
+  searchQueryString,
+  supplier,
+  supplierPath,
+}: NonNullable<SupplierPage>) => ({
+  addContactHref: `${supplierPath}/add-contact${searchQueryString}`,
+  doneHref: `${supplierPath}/add-contact/done${searchQueryString}`,
+  name: `${gmdnTerm} by ${supplier.manOrganisationName}`,
+  scope: {
+    aggregationId: null,
+    gmdnCode: deviceTypeId,
+    manufacturerId: supplier.manufacturerId,
+  } satisfies ContactScope,
+  supplierHref: `${supplierPath}${searchQueryString}`,
+});
+
+const addContactHandler =
+  (
+    getSupplierPage: (req: Request) => Promise<SupplierPage>,
+    handle: AddContactHandler,
+  ) =>
+  async (req: Request, res: Response) => {
+    const userId = req.user?.id;
+
+    if (userId === undefined) {
+      throw new Error("Unable to determine user ID");
+    }
+
+    const supplierPage = await getSupplierPage(req);
+
+    if (!supplierPage) {
+      res.status(404).render("not-found");
+      return;
+    }
+
+    await handle(res, supplierPage, userId);
+  };
+
+const renderAddContactPage: AddContactHandler = async (
+  res,
+  supplierPage,
+  userId,
+) => {
+  const { addContactHref, name, scope, supplierHref } =
+    getSupplierAddContact(supplierPage);
+  const { contact, isContact, organisation } = await getContactState(
+    userId,
+    scope,
+  );
+
+  if (isContact) {
+    res.redirect(supplierHref);
+    return;
+  }
+
+  res.render("add-contact/index", {
+    addContactHref,
+    contact,
+    name,
+    organisationName: organisation.organisationName,
+    pageHref: supplierHref,
+  });
+};
+
+const addContact: AddContactHandler = async (res, supplierPage, userId) => {
+  const { doneHref, scope, supplierHref } = getSupplierAddContact(supplierPage);
+  const added = await addUserAsContact(userId, scope);
+
+  res.redirect(added ? doneHref : supplierHref);
+};
+
+const renderAddContactDonePage: AddContactHandler = async (
+  res,
+  supplierPage,
+  userId,
+) => {
+  const { name, scope, supplierHref } = getSupplierAddContact(supplierPage);
+  const { isContact } = await getContactState(userId, scope);
+
+  // Only once they're a contact
+  if (!isContact) {
+    res.redirect(supplierHref);
+    return;
+  }
+
+  res.render("add-contact/done", { name, pageHref: supplierHref });
+};
+
+export const renderDeviceTypeSupplierAddContactInCategory = addContactHandler(
+  getSupplierInCategory,
+  renderAddContactPage,
+);
+
+export const renderDeviceTypeSupplierAddContactFromSearch = addContactHandler(
+  getSupplierInSearch,
+  renderAddContactPage,
+);
+
+export const postDeviceTypeSupplierAddContactInCategory = addContactHandler(
+  getSupplierInCategory,
+  addContact,
+);
+
+export const postDeviceTypeSupplierAddContactFromSearch = addContactHandler(
+  getSupplierInSearch,
+  addContact,
+);
+
+export const renderDeviceTypeSupplierAddContactDoneInCategory =
+  addContactHandler(getSupplierInCategory, renderAddContactDonePage);
+
+export const renderDeviceTypeSupplierAddContactDoneFromSearch =
+  addContactHandler(getSupplierInSearch, renderAddContactDonePage);
 
 // The trusts pages for the supplier's devices of the type sit beneath its
 // page, wherever that was reached from
@@ -394,14 +532,14 @@ const getSupplierTrustsScope = (
 };
 
 export const renderDeviceTypeSupplier = async (req: Request, res: Response) => {
-  await renderSupplierPage(res, await getSupplierInCategory(req));
+  await renderSupplierPage(res, await getSupplierInCategory(req), req.user?.id);
 };
 
 export const renderDeviceTypeSupplierFromSearch = async (
   req: Request,
   res: Response,
 ) => {
-  await renderSupplierPage(res, await getSupplierInSearch(req));
+  await renderSupplierPage(res, await getSupplierInSearch(req), req.user?.id);
 };
 
 export const renderDeviceTypeSupplierTrusts = async (

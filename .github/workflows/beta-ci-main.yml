@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - 'src/beta-app/**'
+      - '.github/workflows/beta-ci-main.yml'
 
 jobs:
   tests:
@@ -33,11 +34,6 @@ jobs:
         run: npm run lint
       - name: Run format check
         run: npm run format:check
-      # We need a slightly newer version of Docker Compose to support watch features
-      - name: Set up Docker Compose
-        uses: docker/setup-compose-action@v2
-        with:
-          version: latest
       - name: Run all the tests, with coverage
         working-directory: ${{ env.GITHUB_WORKSPACE }}
         run: ./test-beta.sh --really-zap-my-database --coverage --accessibility --e2e

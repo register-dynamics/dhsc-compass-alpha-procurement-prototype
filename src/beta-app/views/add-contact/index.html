@@ -1,0 +1,59 @@
+{% extends "layouts/base.html" %}
+
+{% from "back-link/macro.njk" import backLink %}
+{% from "button/macro.njk" import button %}
+{% from "summary-list/macro.njk" import summaryList %}
+
+{% set pageName = "Add yourself as a contact for " + name %}
+{% set mainClasses = "nhsuk-main-wrapper--s" %}
+
+{% block beforeContent %}
+  {{ backLink({
+    href: pageHref,
+    text: "Back"
+  }) }}
+{% endblock %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <h1 class="nhsuk-heading-l">{{ pageName }}</h1>
+
+    {{ summaryList({
+      classes: "nhsuk-u-margin-bottom-6",
+      rows: [
+        {
+          key: { text: "Name" },
+          value: { text: contact.givenName + " " + contact.surname }
+        },
+        {
+          key: { text: "Email" },
+          value: { text: contact.email or "Not provided" }
+        },
+        {
+          key: { text: "Trust" },
+          value: { text: organisationName }
+        }
+      ]
+    }) }}
+
+    <p>Other NHS trusts will see your details on this device, and will be able to contact
+      you about it.</p>
+
+    <p>You can change this later.</p>
+
+    <form action="{{ addContactHref }}" method="post" novalidate>
+      {{ button({
+        text: "Confirm and add me as a contact",
+        preventDoubleClick: true
+      }) }}
+    </form>
+
+    <p><a href="{{ pageHref }}">Cancel</a></p>
+
+  </div>
+</div>
+
+{% endblock %}

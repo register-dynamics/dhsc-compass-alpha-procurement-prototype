@@ -1,0 +1,30 @@
+{#
+  Add contact details, confirmation (Patterns/confirmation-page.md).
+#}
+
+{% extends "mvp/branded-device/_layout.html" %}
+
+{% from "panel/macro.njk" import panel %}
+
+{% set pageName = "Contact details added" %}
+{% set mainClasses = "nhsuk-main-wrapper--s" %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    {{ panel({
+      titleText: pageName,
+      text: "For " + device.name
+    }) }}
+
+    <h2 class="nhsuk-heading-m">What happens next</h2>
+    <p>NHS users can now see your contact details on the page for {{ device.name }}.</p>
+
+    <p><a href="/mvp/branded-device">Go back to {{ device.name }}</a></p>
+
+  </div>
+</div>
+
+{% endblock %}
