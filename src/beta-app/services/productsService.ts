@@ -1,3 +1,5 @@
+import { NotNull } from "kysely";
+
 import { db } from "../database/client.js";
 import { Aggregation, Product } from "../database/types.js";
 import { EvidenceCard } from "../models/evidenceCard.js";
@@ -18,19 +20,25 @@ export const getProductsByDeviceId = async (deviceId: number) => {
     .execute();
 };
 
-// Returns null unless the aggregation is the supplier's. Its products can be
-// under several GMDN terms, so only those under the given one are returned.
+// Returns null unless the aggregation is the supplier's and has a name, as
+// product pages are titled by it. Its products can be under several GMDN
+// terms, so only those under the given one are returned.
 export const getAggregationWithId = async (
   aggregationId: number,
   manufacturerId: number,
   gmdnCode: number,
-): Promise<null | { aggregation: Aggregation; products: Product[] }> => {
+): Promise<null | {
+  aggregation: Aggregation & { aggregationName: string };
+  products: Product[];
+}> => {
   const aggregation = await db
     .withSchema("external")
     .selectFrom("aggregation")
     .selectAll()
     .where("aggregationId", "=", aggregationId)
     .where("manufacturerId", "=", manufacturerId)
+    .where("aggregationName", "is not", null)
+    .$narrowType<{ aggregationName: NotNull }>()
     .executeTakeFirst();
 
   if (!aggregation) {

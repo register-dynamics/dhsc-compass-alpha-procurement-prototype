@@ -31,9 +31,11 @@
 {% set contractRows = (contractRows.push(
     { key: { text: "Supplier named on the contract" }, value: { text: contract.supplier } },
     { key: { text: "Status" }, value: { text: contract.status } },
-    { key: { text: "Start date" }, value: { text: contract.startDate } },
-    { key: { text: "End date" }, value: { text: contract.endDate } }
+    { key: { text: "Start date" }, value: { text: contract.startDate } }
 ), contractRows) %}
+{% if contract.endDate %}
+    {% set contractRows = (contractRows.push({ key: { text: "End date" }, value: { text: contract.endDate } }), contractRows) %}
+{% endif %}
 {% if contract.noticeUrl %}
     {% set noticeHtml %}<a href="{{ contract.noticeUrl }}">View the contract notice on Contracts Finder</a>{% endset %}
     {% set contractRows = (contractRows.push({ key: { text: "Link to the published contract notice" }, value: { html: noticeHtml } }), contractRows) %}
