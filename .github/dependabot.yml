@@ -38,6 +38,10 @@ updates:
     directory: '/src/beta-app'
     schedule:
       interval: 'weekly'
+# Hold Postgres at 18.x to match the Azure Database for PostgreSQL version; review once 19 is GA on Azure
+    ignore:
+      - dependency-name: 'postgres'
+        update-types: ['version-update:semver-major']
 
 # Ignore all dependencies in the alpha prototype as we don't need to actively maintain it now
   - package-ecosystem: 'npm'
