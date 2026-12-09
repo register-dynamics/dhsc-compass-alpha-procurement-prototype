@@ -1,4 +1,6 @@
-import type { Request, RequestHandler, Router } from "express";
+import type { RequestHandler, Router } from "express";
+
+import { ensureAuthenticated } from "../middleware/auth.js";
 
 export interface RouteDefinition {
   auth?: boolean;
@@ -11,50 +13,17 @@ export interface RouteDefinition {
 
 type RouteMethod = "delete" | "get" | "patch" | "post" | "put";
 
-const buildRouteKey = (method: string, path: string) => {
-  return `${method.toUpperCase()} ${path}`;
-};
-
-export const buildRouteMatcher = (
-  definitions: RouteDefinition[],
-): ((req: Pick<Request, "method" | "path">) => boolean) => {
-  return (req: Pick<Request, "method" | "path">) =>
-    definitions.some((definition) => {
-      if (definition.method.toUpperCase() !== req.method.toUpperCase()) {
-        return false;
-      }
-
-      const pathPattern =
-        definition.path === "/"
-          ? "/"
-          : definition.path
-              .split("/")
-              .map((segment) =>
-                segment.startsWith(":")
-                  ? "[^/]+"
-                  : segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-              )
-              .join("/");
-
-      return new RegExp(`^${pathPattern}/?$`).test(req.path);
-    });
-};
-
+// Authentication is checked by the route itself, so it applies to exactly the
+// requests Express sends to the handler, whatever their case or trailing slash
 export const registerRoutes = (
   router: Router,
   definitions: RouteDefinition[],
 ) => {
-  for (const definition of definitions) {
-    router[definition.method](definition.path, definition.handler);
+  for (const { auth, handler, method, path } of definitions) {
+    if (auth === false) {
+      router[method](path, handler);
+    } else {
+      router[method](path, ensureAuthenticated, handler);
+    }
   }
 };
-
-export const buildPublicRouteMatcher = (
-  definitions: RouteDefinition[],
-): ((req: Pick<Request, "method" | "path">) => boolean) => {
-  return buildRouteMatcher(
-    definitions.filter((definition) => definition.auth === false),
-  );
-};
-
-export { buildRouteKey };
