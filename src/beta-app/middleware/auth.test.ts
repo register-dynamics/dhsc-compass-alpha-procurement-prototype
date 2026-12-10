@@ -5,8 +5,52 @@ import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import app from "../app.js";
+import { deviceTypeRouteDefinitions } from "../routes/deviceType.routes.js";
+import { indexRouteDefinitions } from "../routes/index.routes.js";
+import { productRouteDefinitions } from "../routes/product.routes.js";
+import { searchRouteDefinitions } from "../routes/search.routes.js";
+import { sessionRouteDefinitions } from "../routes/session.routes.js";
 import { loginAndGetCookie } from "../tests/helpers.js";
 import { normalizeAuthError } from "./auth.js";
+
+const allRouteDefinitions = [
+  ...deviceTypeRouteDefinitions,
+  ...indexRouteDefinitions,
+  ...productRouteDefinitions,
+  ...searchRouteDefinitions,
+  ...sessionRouteDefinitions,
+];
+
+describe("Protected routes", () => {
+  // Express matches paths case-insensitively and ignores a trailing slash, so
+  // each of these reaches the route's handler
+  const variants = (path: string) => [path, path.toUpperCase(), `${path}/`];
+
+  const protectedRequests = allRouteDefinitions
+    .filter(({ auth }) => auth !== false)
+    .flatMap(({ method, path }) =>
+      variants(path.replace(/:\w+/g, "1")).map((url) => ({ method, url })),
+    );
+
+  it.each(protectedRequests)(
+    "$method $url should redirect to sign-in when signed out",
+    async ({ method, url }) => {
+      const response = await request(app)[method](url);
+
+      expect(response.status).toBe(302);
+      expect(response.headers.location).toBe("/sign-in");
+    },
+  );
+
+  it.each(["/", "/help", "/sign-in"])(
+    "GET %s should be available when signed out",
+    async (url) => {
+      const response = await request(app).get(url);
+
+      expect(response.status).toBe(200);
+    },
+  );
+});
 
 describe("Authentication middleware", () => {
   describe("Authentication flow", () => {

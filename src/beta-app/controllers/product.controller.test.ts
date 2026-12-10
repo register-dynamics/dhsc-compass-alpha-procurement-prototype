@@ -723,7 +723,7 @@ describe("Product controller", () => {
         await expect(
           handler(
             { params: productParams, query: {} } as unknown as Request,
-            {} as Response,
+            {} as unknown as Response,
           ),
         ).rejects.toThrow("Unable to determine user ID");
         expect(getSupplierInSearchMock).not.toHaveBeenCalled();

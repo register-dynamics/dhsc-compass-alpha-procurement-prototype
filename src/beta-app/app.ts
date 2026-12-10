@@ -6,25 +6,13 @@ import nunjucks from "nunjucks";
 
 import config from "./config.js";
 import { pgPool } from "./database/client.js";
-import {
-  exposeCurrentUser,
-  initializeAuth,
-  requireAuthForProtectedRoutes,
-} from "./middleware/auth.js";
+import { exposeCurrentUser, initializeAuth } from "./middleware/auth.js";
 import { helmetConfig, permissionsPolicy } from "./middleware/helmetConfig.js";
-import deviceTypeRoutes, {
-  deviceTypeRouteDefinitions,
-} from "./routes/deviceType.routes.js";
-import indexRoutes, { indexRouteDefinitions } from "./routes/index.routes.js";
-import productRoutes, {
-  productRouteDefinitions,
-} from "./routes/product.routes.js";
-import searchRoutes, {
-  searchRouteDefinitions,
-} from "./routes/search.routes.js";
-import sessionRoutes, {
-  sessionRouteDefinitions,
-} from "./routes/session.routes.js";
+import deviceTypeRoutes from "./routes/deviceType.routes.js";
+import indexRoutes from "./routes/index.routes.js";
+import productRoutes from "./routes/product.routes.js";
+import searchRoutes from "./routes/search.routes.js";
+import sessionRoutes from "./routes/session.routes.js";
 
 const app = express();
 
@@ -93,45 +81,16 @@ app.use(
   express.static("node_modules/nhsuk-frontend/dist/nhsuk/assets"),
 );
 
-// Define routes for the application
-const routeModules = [
-  {
-    definitions: indexRouteDefinitions,
-    mountPath: "/",
-    router: indexRoutes,
-  },
-  {
-    definitions: searchRouteDefinitions,
-    mountPath: "/",
-    router: searchRoutes,
-  },
-  {
-    definitions: sessionRouteDefinitions,
-    mountPath: "/",
-    router: sessionRoutes,
-  },
-  {
-    definitions: productRouteDefinitions,
-    mountPath: "/",
-    router: productRoutes,
-  },
-  {
-    definitions: deviceTypeRouteDefinitions,
-    mountPath: "/",
-    router: deviceTypeRoutes,
-  },
-];
-
-// Require authentication for all routes not marked as public
-app.use(
-  requireAuthForProtectedRoutes(
-    routeModules.flatMap(({ definitions }) => definitions),
-  ),
-);
-
-// Register routes
-for (const { mountPath, router } of routeModules) {
-  app.use(mountPath, router);
+// Register routes. Each route requires a signed-in user unless its definition
+// is marked as public (see registerRoutes).
+for (const router of [
+  indexRoutes,
+  searchRoutes,
+  sessionRoutes,
+  productRoutes,
+  deviceTypeRoutes,
+]) {
+  app.use("/", router);
 }
 
 // Handle requests that do not match any registered route.
