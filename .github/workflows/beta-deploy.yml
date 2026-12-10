@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'src/beta-app/**'
+  push:
+    tags:
+      - uat-*
 permissions:
   contents: read
   id-token: write
@@ -14,7 +17,8 @@ jobs:
     if: ${{ github.repository == 'dhsc-govuk-infrastructure/compass-app' }}
     runs-on: cmps-selfhosted-runner
     environment:
-      name: dev
+      name: ${{ case(startsWith(github.ref, 'refs/tags/uat-'), 'uat',
+                     'dev') }}
       url: ${{ steps.summarize.outputs.url }}
     steps:
       - name: Checkout code
@@ -34,14 +38,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ENV=dev # FIXME make this depend on the tag name
           IMAGE_PATH=compass:${{ github.sha }}
+          if echo "${{ github.ref_name }}" | grep '/merge$'
+          then
+            IS_DEV=yes
+          else
+            IS_DEV=no
+          fi
           APP_NAME="`echo ${{ github.ref_name }} | sed s_/_-_`"
-          echo "ENV=${ENV}" >> "$GITHUB_ENV"
           echo "IMAGE_PATH=${IMAGE_PATH}" >> "$GITHUB_ENV"
           echo "FULL_IMAGE=${{ vars.AZURE_CONTAINER_REGISTRY}}.azurecr.io/${IMAGE_PATH}" >> "$GITHUB_ENV"
           echo "REVISION_SUFFIX=${{ github.run_number }}-${{ github.run_attempt }}" >> "$GITHUB_ENV"
           echo "APP_NAME=$APP_NAME" >> "$GITHUB_ENV"
+          echo "IS_DEV=$IS_DEV" >> "$GITHUB_ENV"
           echo "LOCATION=${{ vars.AZURE_LOCATION }}" >> "$GITHUB_ENV"
           echo "MANAGED_IDENTITY_RESOURCE_ID=${{ vars.AZURE_MANAGED_IDENTITY_RESOURCE_ID }}" >> "$GITHUB_ENV"
           echo "MANAGED_ENVIRONMENT_ID=${{ vars.AZURE_MANAGED_ENVIRONMENT_ID }}" >> "$GITHUB_ENV"
@@ -68,14 +77,14 @@ jobs:
         uses: azure/postgresql@59401b7890419c83f372819a1c37f5aecf57ac92 # Tag v1.2.0
         with:
           server-name: ${{ vars.AZURE_DATABASE_HOST }}
-          connection-string: "host=${{ vars.AZURE_DATABASE_HOST }} port=5432 dbname=postgres user=sp-dhscacp-ghr-cmps-dev password=${{ env.PGTOKEN }} sslmode=require"
+          connection-string: "host=${{ vars.AZURE_DATABASE_HOST }} port=5432 dbname=postgres user=${{ vars.AZURE_DB_ADMIN_USER }} password=${{ env.PGTOKEN }} sslmode=require"
           plsql-file: "db_setup.sql"
         continue-on-error: true # NOTICEs psql emits - such as "NOTICE:  database "18-merge" does not exist, skipping" - are interpreted as errors by the action, so we need to skip errors - see https://github.com/Azure/postgresql/issues/33
       - name: Grant access to public schema
         uses: azure/postgresql@59401b7890419c83f372819a1c37f5aecf57ac92 # Tag v1.2.0
         with:
           server-name: ${{ vars.AZURE_DATABASE_HOST }}
-          connection-string: "host=${{ vars.AZURE_DATABASE_HOST }} port=5432 dbname=${{ env.APP_NAME }} user=sp-dhscacp-ghr-cmps-dev password=${{ env.PGTOKEN }} sslmode=require"
+          connection-string: "host=${{ vars.AZURE_DATABASE_HOST }} port=5432 dbname=${{ env.APP_NAME }} user=${{ vars.AZURE_DB_ADMIN_USER }} password=${{ env.PGTOKEN }} sslmode=require"
           plsql-file: "db_grant.sql"
       - name: Complete database setup
         shell: bash
@@ -90,9 +99,16 @@ jobs:
           export DATABASE_USER=$APP_NAME
           export DATABASE_PASSWORD
           (cd src/beta-app; npm ci --ignore-scripts; npm run db:migrate)
-          # Load fake data
-          psql -U $DATABASE_USER -h $DATABASE_HOST -d $DATABASE_NAME < src/beta-app/database/fake-data/external.sql
-          psql -U $DATABASE_USER -h $DATABASE_HOST -d $DATABASE_NAME < src/beta-app/database/fake-data/app.sql
+          echo "IS_DEV = '${IS_DEV}'"
+          if [ ${IS_DEV} = yes ]
+          then
+            echo "Resetting database with fake test data"
+            # Load fake data
+            psql -U $DATABASE_USER -h $DATABASE_HOST -d $DATABASE_NAME < src/beta-app/database/fake-data/external.sql
+            psql -U $DATABASE_USER -h $DATABASE_HOST -d $DATABASE_NAME < src/beta-app/database/fake-data/app.sql
+          else
+            echo "Leaving database state untouched"
+          fi
       - name: Instantiate container YAML
         shell: bash
         run: |
@@ -103,7 +119,6 @@ jobs:
             --data-value acr_login_server="${{ vars.AZURE_CONTAINER_REGISTRY }}.azurecr.io" \
             --data-value image="${FULL_IMAGE}" \
             --data-value revision_suffix="${REVISION_SUFFIX}" \
-            --data-value environment="${ENV}" \
             --data-value location="${LOCATION}" \
             --data-value app_name="app-${APP_NAME}" \
             --data-value managed_identity_resource_id="${MANAGED_IDENTITY_RESOURCE_ID}" \
