@@ -74,7 +74,7 @@
 
   <ul class="nhsuk-grid-row nhsuk-card-group">
     <li class="nhsuk-grid-column-one-third nhsuk-card-group__item">
-      {{ card({ heading: "Centralised information", headingSize: "s",
+      {{ card({ heading: "Centralised information", "headingLevel": 3,
     descriptionHtml: "
     <p>
       Access data from trusted sources in one place, including MHRA, Atamis, AdviseInc and NHS trusts.
@@ -82,7 +82,7 @@
     " }) }}
     </li>
      <li class="nhsuk-grid-column-one-third nhsuk-card-group__item">
-      {{ card({ heading: "Peer contact support", headingSize: "s",
+      {{ card({ heading: "Peer contact support", "headingLevel": 3,
     descriptionHtml: "
     <p>
       Connect directly with trusts that have experience with devices you're
@@ -91,7 +91,7 @@
     " }) }}
     </li>
     <li class="nhsuk-grid-column-one-third nhsuk-card-group__item">
-      {{ card({ heading: "Real-world evaluations", headingSize: "s",
+      {{ card({ heading: "Real-world evaluations", "headingLevel": 3,
     descriptionHtml: "
     <p>
       Read and share evaluations from NHS trusts that are using technology in
@@ -163,25 +163,20 @@
 
   <div class="nhsuk-grid-row nhsuk-u-margin-top-4">
     <div class="nhsuk-grid-column-one-half">
-      <h3 class="nhsuk-heading-m">
-        {{ nhsukIcon("tick") }}
-        Medicines and Healthcare products Regulatory Agency (MHRA)
-      </h3>
-
-      <h3 class="nhsuk-heading-m nhsuk-u-margin-top-4">
-        {{ nhsukIcon("tick") }}
-        Atamis
-      </h3>
+      <ul class="nhsuk-list nhsuk-list--bullet">
+      <li><p class="nhsuk-u-font-size-26">Medicines and Healthcare Products Regulatory Agency (MHRA)</p></li>
+      <li><p class="nhsuk-u-font-size-26">Atamis</p></li>
+      </ul>
     </div>
 
+  <div class="nhsuk-heading-m nhsuk-u-margin-top-4">
     <div class="nhsuk-grid-column-one-half">
-      <h3 class="nhsuk-heading-m">{{ nhsukIcon("tick") }}
-        NHS trusts</h3>
-
-      <h3 class="nhsuk-heading-m nhsuk-u-margin-top-4">
-        {{ nhsukIcon("tick") }}
-        AdviseInc
-      </h3>
+        <ul class="nhsuk-list nhsuk-list--bullet">
+        <li><p class="nhsuk-u-font-size-26">NHS trusts</p></li>
+        <li><p class="nhsuk-u-font-size-26">AdviseInc</p></li>
+    </ul>
+    </div>
+   
     </div>
   </div>
 
