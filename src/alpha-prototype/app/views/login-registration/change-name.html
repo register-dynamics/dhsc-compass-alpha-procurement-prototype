@@ -1,0 +1,45 @@
+{% extends 'layout.html' %}
+
+{% from "back-link/macro.njk" import backLink %}
+{% from "input/macro.njk" import input %}
+{% from "button/macro.njk" import button %}
+
+{% set pageName = "What is your full name?" %}
+
+{% block beforeContent %}
+  {{ backLink({
+    href: "/login-registration/check-details",
+    text: "Back"
+  }) }}
+{% endblock %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <form method="post" action="/login-registration/check-details" novalidate>
+
+      {{ input({
+        label: {
+          text: pageName,
+          size: "l",
+          isPageHeading: true
+        },
+        id: "fullName",
+        name: "fullName",
+        value: data.fullName or "Sam Taylor",
+        autocomplete: "name",
+        spellcheck: false
+      }) }}
+
+      {{ button({
+        text: "Continue"
+      }) }}
+
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}

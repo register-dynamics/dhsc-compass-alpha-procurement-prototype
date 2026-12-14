@@ -1,0 +1,50 @@
+{% extends 'layout.html' %}
+
+{% from "back-link/macro.njk" import backLink %}
+{% from "input/macro.njk" import input %}
+{% from "button/macro.njk" import button %}
+
+{% set pageName = "Check your email" %}
+
+{% block beforeContent %}
+  {{ backLink({
+    href: "/login-registration/check-details",
+    text: "Back"
+  }) }}
+{% endblock %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <h1 class="nhsuk-heading-l">{{ pageName }}</h1>
+
+    <p>We have sent a code to {{ data.email or "sam.taylor@nhs.net" }}</p>
+
+    <form method="post" action="/login-registration/account-created" novalidate>
+
+      {{ input({
+        label: {
+          text: "Enter the code"
+        },
+        id: "security-code",
+        name: "securityCode",
+        classes: "nhsuk-input--width-10 nhsuk-input--code",
+        inputmode: "numeric",
+        autocomplete: "one-time-code",
+        spellcheck: false
+      }) }}
+
+      {{ button({
+        text: "Create account"
+      }) }}
+
+    </form>
+
+    <p><a href="#">Not received an email?</a></p>
+
+  </div>
+</div>
+
+{% endblock %}

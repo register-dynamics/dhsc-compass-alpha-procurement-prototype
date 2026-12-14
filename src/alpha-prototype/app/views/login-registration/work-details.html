@@ -1,0 +1,74 @@
+{% extends 'layout.html' %}
+
+{% from "summary-list/macro.njk" import summaryList %}
+{% from "button/macro.njk" import button %}
+
+{% set pageName = "Check your work details" %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <h1 class="nhsuk-heading-l">{{ pageName }}</h1>
+
+    <p>Other people using Compass see these details when they contact you or read experience you have added.</p>
+
+    {{ summaryList({
+      rows: [
+        {
+          key: { text: "Trust" },
+          value: { text: ((data.trust or "Not provided") if data.trust is defined else "Leeds Teaching Hospitals NHS Trust") },
+          actions: {
+            items: [
+              {
+                href: "/login-registration/change-trust",
+                text: "Change",
+                visuallyHiddenText: "trust"
+              }
+            ]
+          }
+        },
+        {
+          key: { text: "Role" },
+          value: { text: ((data.role or "Not provided") if data.role is defined else "Procurement manager") },
+          actions: {
+            items: [
+              {
+                href: "/login-registration/change-role",
+                text: "Change",
+                visuallyHiddenText: "role"
+              }
+            ]
+          }
+        },
+        {
+          key: { text: "Department" },
+          value: { text: ((data.department or "Not provided") if data.department is defined else "Procurement") },
+          actions: {
+            items: [
+              {
+                href: "/login-registration/change-department",
+                text: "Change",
+                visuallyHiddenText: "department"
+              }
+            ]
+          }
+        }
+      ]
+    }) }}
+
+    <form method="post" action="/login-registration/phone-number" novalidate>
+      <div class="nhsuk-button-group">
+        {{ button({
+          text: "Confirm and continue"
+        }) }}
+
+        <a href="#" class="nhsuk-link">Skip for now</a>
+      </div>
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}
