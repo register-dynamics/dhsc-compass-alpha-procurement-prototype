@@ -86,6 +86,7 @@
     "esbuild@0.28.2": true,
     "fsevents@2.3.3": true,
     "argon2@0.45.2": true,
-    "puppeteer@25.19.0": true
+    "puppeteer@25.19.0": true,
+    "protobufjs": false
   }
 }
