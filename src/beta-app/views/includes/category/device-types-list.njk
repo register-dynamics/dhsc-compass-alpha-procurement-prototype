@@ -4,12 +4,12 @@
             {% if subcategories | length %}
             <div class="nhsuk-grid-column-one-third">
                 <nav aria-labelledby="category-nav-heading">
-                    <h2 class="app-side-nav__heading nhsuk-heading-s nhsuk-u-margin-bottom-3" id="category-nav-heading">Subcategories of {{ category.name }}</h2>
-                    <ul class="app-side-nav__list">
+                    <h2 class="nhsuk-heading-s nhsuk-u-secondary-text-colour nhsuk-u-margin-bottom-3" id="category-nav-heading">Subcategories of {{ category.name }}</h2>
+                    <ul class="nhsuk-list nhsuk-u-font-size-16">
                         {% for subcategory in subcategories %}
-                            <li class="app-side-nav__item">
-                                <a class="app-side-nav__link" href="/category/{{ subcategory.nodeId }}">{{ subcategory.name }}</a>
-                                <span class="app-side-nav__count">({{ subcategory.deviceTypeCount }})</span>
+                            <li>
+                                <a class="nhsuk-link--no-underline" href="/category/{{ subcategory.nodeId }}">{{ subcategory.name }}</a>
+                                <span class="nhsuk-u-secondary-text-colour">({{ subcategory.deviceTypeCount }})</span>
                             </li>
                         {% endfor %}
                     </ul>
