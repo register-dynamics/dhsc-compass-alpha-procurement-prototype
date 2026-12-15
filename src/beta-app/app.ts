@@ -68,6 +68,10 @@ const nunjucksEnv = nunjucks.configure(
 );
 
 nunjucksEnv.addGlobal("serviceName", config.app.name);
+nunjucksEnv.addGlobal(
+  "appInsightsConnectionString",
+  config.appInsights.connectionString,
+);
 
 app.set("view engine", "html");
 
