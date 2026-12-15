@@ -17,9 +17,7 @@ describe("Index controller", () => {
     const response = await request(app).get("/nonexistent");
 
     expect(response.status).toBe(404);
-    expect(response.text).toContain(
-      "Page not found",
-    );
+    expect(response.text).toContain("Page not found");
     expect(response.headers["content-type"]).toMatch(/html/);
   });
 
