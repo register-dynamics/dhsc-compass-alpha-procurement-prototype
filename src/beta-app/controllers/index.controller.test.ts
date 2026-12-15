@@ -18,7 +18,7 @@ describe("Index controller", () => {
 
     expect(response.status).toBe(404);
     expect(response.text).toContain(
-      "We cannot find the page you're looking for",
+      "Page not found",
     );
     expect(response.headers["content-type"]).toMatch(/html/);
   });
