@@ -1,14 +1,13 @@
 {% extends "layouts/base.html" %}
 
-{% set pageName = "We cannot find the page you're looking for" %}
+{% set pageName = "Page not found" %}
 
 {% block content %}
   <div class="nhsuk-grid-row nhsuk-u-margin-top-7">
     <div class="nhsuk-grid-column-two-thirds">
-      <h1 class="nhsuk-heading-xl">We cannot find the page you're looking for</h1>
-      <p>Please check the web address to make sure it was correct.</p>
-      {# TODO: Support link #}
-      <p>If you think this link is broken, please contact support.</p>
+      <h1 class="nhsuk-heading-xl">Page not found</h1>
+      <p>Check the web address to make sure it is correct.</p>
+      <p>If you think this link is broken, contact support by emailing <a href="mailto:ExchangeSupport@dhsc.gov.uk">ExchangeSupport@dhsc.gov.uk</a>.</p>
       <p class="nhsuk-body"><a href="/" class="nhsuk-link">Go to the homepage</a></p>
     </div>
   </div>
