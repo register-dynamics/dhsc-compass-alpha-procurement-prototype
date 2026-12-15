@@ -26,13 +26,11 @@ test("navigating to non-existent page shows the 404 error page", async ({
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: "We cannot find the page you're looking for",
+      name: "Page not found",
     }),
   ).toBeVisible();
 
-  await expect(page).toHaveTitle(
-    /|We cannot find the page you're looking for/i,
-  );
+  await expect(page).toHaveTitle(/|Page not found/i);
 });
 
 // NB: We can't test the 500 error page directly because it requires triggering a server-side error, which is not feasible in an end-to-end test environment (at the moment).
