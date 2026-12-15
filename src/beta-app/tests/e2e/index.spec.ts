@@ -26,12 +26,12 @@ test("navigating to non-existent page shows the 404 error page", async ({
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: "We cannot find the page you're looking for",
+      name: "Page not found",
     }),
   ).toBeVisible();
 
   await expect(page).toHaveTitle(
-    /|We cannot find the page you're looking for/i,
+    /|Page not found/i,
   );
 });
 
