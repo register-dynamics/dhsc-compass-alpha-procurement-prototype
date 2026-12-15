@@ -168,7 +168,7 @@ describe("Search controller", () => {
 
     expect(response.status).toBe(200);
     expect(response.text).toContain("Heart rate monitor");
-    expect(response.text).not.toContain("app-side-nav");
+    expect(response.text).not.toContain("category-nav-heading");
   });
 
   it("GET /category/:categoryId should not link to itself in the breadcrumbs", async () => {
