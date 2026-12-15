@@ -9,11 +9,13 @@ const appInsightsConnectionString = config.appInsights.connectionString;
 export const helmetConfig: HelmetOptions = {
   // Content Security Policy (CSP): Restrict the sources from which various types of content can be loaded to enhance security
   contentSecurityPolicy: {
-    directives: {      
+    directives: {
       connectSrc: [
         "'self'",
         // Allow Application Insights ingestion endpoint if a connection string is provided
-        ...(appInsightsConnectionString ? [getIngestionOrigin(appInsightsConnectionString)] : []),
+        ...(appInsightsConnectionString
+          ? [getIngestionOrigin(appInsightsConnectionString)]
+          : []),
       ],
       defaultSrc: ["'self'"],
       fontSrc: ["'self'", "data:", "https://assets.nhs.uk"],
