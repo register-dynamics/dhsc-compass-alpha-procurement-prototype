@@ -31,10 +31,3 @@
 .app-side-nav__count {
   color: $nhsuk-secondary-text-colour;
 }
-
-// Results column for a page with side navigation. Floated right so it can
-// come first in the source (heading, then results) while sitting to the
-// right of the sidebar.
-.app-grid-column-two-thirds-right {
-  @include nhsuk-grid-column(two-thirds, $float: right);
-}
