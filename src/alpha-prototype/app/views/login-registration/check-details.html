@@ -1,0 +1,57 @@
+{% extends 'layout.html' %}
+
+{% from "summary-list/macro.njk" import summaryList %}
+{% from "button/macro.njk" import button %}
+
+{% set pageName = "Check your details" %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <h1 class="nhsuk-heading-l">{{ pageName }}</h1>
+
+    <p>We use these to create your Compass account.</p>
+
+    {{ summaryList({
+      rows: [
+        {
+          key: { text: "Full name" },
+          value: { text: data.fullName or "Sam Taylor" },
+          actions: {
+            items: [
+              {
+                href: "/login-registration/change-name",
+                text: "Change",
+                visuallyHiddenText: "full name"
+              }
+            ]
+          }
+        },
+        {
+          key: { text: "Email address" },
+          value: { text: data.email or "sam.taylor@nhs.net" },
+          actions: {
+            items: [
+              {
+                href: "/login-registration/change-email",
+                text: "Change",
+                visuallyHiddenText: "email address"
+              }
+            ]
+          }
+        }
+      ]
+    }) }}
+
+    <form method="post" action="/login-registration/enter-code" novalidate>
+      {{ button({
+        text: "Continue"
+      }) }}
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}
