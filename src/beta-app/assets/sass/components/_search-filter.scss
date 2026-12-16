@@ -1,23 +1,6 @@
 @use "nhsuk-frontend/dist/nhsuk" as *;
 @forward "nhsuk-frontend/dist/nhsuk";
 
-// Search filters and results
-.app-grid-column-filters {
-  @include nhsuk-grid-column(one-third, $at: large-desktop);
-}
-
-.app-grid-column-results {
-  @include nhsuk-grid-column(two-thirds, $at: large-desktop);
-}
-
-.app-grid-column-filters > .nhsuk-card--feature,
-.app-grid-column-results > .nhsuk-card--feature,
-.app-grid-column-results > .nhsuk-warning-callout {
-  margin-top: nhsuk-spacing(3);
-}
-
-//
-
 $_button-shadow-size: $nhsuk-border-width-form-element;
 $_icon-size: 28px;
 

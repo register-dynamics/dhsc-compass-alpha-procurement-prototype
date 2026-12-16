@@ -6,7 +6,6 @@ type: microsoft.app/containerapps
 location: #@ data.values.location
 tags:
   Compliance: "NHS Official"
-  Environment: #@ data.values.environment
   Lifecycle: "Active"
   Project: "Compass"
   Team: "Compass"

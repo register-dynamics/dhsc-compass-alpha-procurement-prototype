@@ -204,3 +204,81 @@ These all require database connection details in the environment, apart from `ge
 ### Database management
 
 - `npm run db:migrate` - apply pending database schema changes from `src/beta-app/database/external-schema` and `src/beta-app/database/app-schema`. Needs database connection details in the environment.
+
+### Deployment to Azure
+
+The GitHub actions workflow in `.github/workflows/beta-deploy.yml` will, in the
+compass-app github repo, trigger:
+
+ - On every push to a pull request touching the `src/beta-app` hierarchy
+ - On every push to a tag whose name starts `uat-`
+
+In the former case, it will create a deployment in the dev environment named after the merge request, with the name of the form `<MR NUMBER>-merge`.
+
+In the latter case, it will create a deployment in the uat environment named after the tag, eg `uat-alpha`.
+
+The environments are created by the Terraform scripts contained in the compass-infra git repo; those scripts generate various resources and finish by printing out the IDs that need to be put into the environment-specific github action variables in the compass-app repo to enable the `beta-deploy.yml` workflow to do its work.
+
+The variables are:
+
+| Name | Expected Format |
+|--|--|
+| AZURE_CLIENT_ID | An opaque hex value with a few hyphens here and there (UUID?) |
+| AZURE_CONTAINER_REGISTRY | The plain name of the ACR, not the full hostname |
+| AZURE_DATABASE_HOST | The hostname of the database server, ending .postgres.database.azure.com |
+| AZURE_DB_ADMIN_USER | The username for admin access to the database |
+| AZURE_MANAGED_ENVIRONMENT_ID | The name of the managed app environment, eg uat-app-env |
+| AZURE_MANAGED_IDENTITY_RESOURCE_ID | /subscriptions/.../resourcegroups/.../providers/Microsoft.ManagedIdentity/userAssignedIdentities/... |
+| AZURE_RESOURCE_GROUP | The plain resource group name |
+| AZURE_RTL_MANAGED_IDENTITY | /subscriptions/.../resourcegroups/.../providers/Microsoft.ManagedIdentity/userAssignedIdentities/... |
+| AZURE_RTL_SUBSCRIPTION_ID | Hex characters with hyphens (UUID?) |
+
+#### Database access
+
+Getting access to the deployments in Azure is fiddly but possible.
+
+1. Connect to your Azure virtual desktop machine.
+
+2. Open a WSL shell prompt
+
+3. Run `az login` to authenticate to Azure
+
+4. Obtain an access token to connect to the DB server. The access token must be provided as the password, and it's over 2KiB big so you don't want to be copying and pasting it. The command to get it is `az account get-access-token --resource https://ossrdbms-aad.database.windows.net --query accessToken -o tsv`
+
+5. Connect to psql, eg using the psql command line tool. The hostname depends on the environment, and can be found by consulting the `AZURE_DATABASE_HOST` github action environment variable for the environment you're connecting to. The user must be `CustomProject-RTL-cmps-Team` and the database name is the name of the deployment you're connecting to (the name of the tag for a UAT deployment, `<MR NUMBER>-merge` for a dev deployment, etc. You must set the SSL mode to "require".
+
+A useful script for doing steps 4 and 5 together for a UAT deployment is:
+
+```
+#!/bin/sh
+
+PGPASSWORD=`az account get-access-token --resource https://ossrdbms-aad.database.windows.net --query accessToken -o tsv`
+
+export PGPASSWORD
+export PGSSLMODE=require
+
+psql -h $1 -U CustomProject-RTL-cmps-Team $2
+```
+
+Run it with the environment hostname as the first argument and the deployment name as the second. It sometimes randomly fails and prompts you for a postgresql password anyway - when that happens ^C it and try again, it works about 50% of the time.
+
+Piping a .sql dump file into psql always ends in misery (lots of errors about malformed syntax that don't make much sense) so I think shell pipelines are somehow corrupted. Instead you need to run psql interactively and then run:
+
+\i <path to SQL file>
+
+...to make it read the .sql file and apply the queries itself.
+
+I have found that the easiest way to prepare a test database for deploying to UAT is to set it up while running the beta app locally, and then to dump it to a file like so:
+
+```
+docker exec -i compass-beta-db-1 pg_dump --rows-per-insert=1000 --no-statistics -U compass compass \
+| sed -E 's/^ALTER (.*) OWNER TO compass;$/ALTER \1 OWNER TO \"uat-alpha\";/'  \
+| gzip -c > dump-20261208.sql.gz
+```
+
+Update the sed line to reference the name of the deployment you're aiming for - `uat-alpha` in this case; the script will be run as a database superuser so we need to set the ownership of everything to the appropriate user for that deployment.
+
+The `--rows-per-insert` may not actually be necessary, it's just something I tried while debugging the errors-when-piping-from-the-shell problem. It might go a bit faster without but I've not tested it yet.
+
+You can then transfer that file to the Azure virtual desktop machine. I've been unable to get access to Google Drive from there so was forced to upload it to an HTTPS web server protected by HTTP auth and then download it from there to the virtual desktop, using a Web browser. `gzip -d` it from the WSL shell prompt, dive into psql, and load it with `\i`. You might need to drop the `app` and `external` schemas
+and the few tables in the `public` schema to clear out existing data before restoring a dump.

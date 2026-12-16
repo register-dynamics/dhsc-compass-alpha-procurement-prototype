@@ -41,14 +41,14 @@
 
         <div class="nhsuk-grid-row">
             {# Filters Sidebar #}
-            <div class="app-grid-column-filters">
+            <div class="nhsuk-grid-column-one-third">
                 <div class="nhsuk-card nhsuk-card--feature app-filters">
                     <div class="nhsuk-card__content nhsuk-card__content--feature">
                         <form method="get">
                             <input type="hidden" name="q" value="{{ searchTerm }}" style="display: none;">
-                            <h3 class="nhsuk-card__heading nhsuk-card__heading--feature">
+                            <h2 class="nhsuk-card__heading nhsuk-card__heading--feature">
                                 Filter results
-                            </h3>
+                            </h2>
 
                             {# Category Filter #}
                             <div class="nhsuk-form-group">
@@ -88,8 +88,8 @@
             </div>
 
             {# Results Column #}
-            <div class="app-grid-column-results">
-                <h3 class="nhsuk-heading-m nhsuk-u-padding-bottom-2">Medical devices</h3>
+            <div class="nhsuk-grid-column-two-thirds">
+                <h2 class="nhsuk-heading-m nhsuk-u-padding-bottom-2">Medical devices</h2>
                 {% set resultsCount = searchResults | length %}
                 <p class="nhsuk-caption-m ...">
                 Showing
@@ -104,12 +104,12 @@
                 {% for result in searchResults %}
                     <div class="nhsuk-card nhsuk-card--clickable app-card--compact">
                         <div class="nhsuk-card__content">
-                            <h4 class="nhsuk-card__heading nhsuk-heading-s">
+                            <h3 class="nhsuk-card__heading nhsuk-heading-s">
                                 <a class="nhsuk-card__link" href="/device-type/{{ result.gmdnCode }}/supplier/{{ result.manufacturerId }}{{ searchQueryString }}">
                                     {{ result.gmdnTermName }}
                                     <span class="nhsuk-u-visually-hidden">by {{ result.manufacturerName }}</span>
                                 </a>
-                            </h4>
+                            </h3>
                             <dl class="nhsuk-summary-list">
                                 <div class="nhsuk-summary-list__row">
                                     <dt class="nhsuk-summary-list__key">
