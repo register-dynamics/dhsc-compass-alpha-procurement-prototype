@@ -1,0 +1,29 @@
+{% extends 'layout.html' %}
+
+{% from "panel/macro.njk" import panel %}
+{% from "button/macro.njk" import button %}
+
+{% set pageName = "Account created" %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    {{ panel({
+      titleText: pageName
+    }) }}
+
+    <h2 class="nhsuk-heading-m">What happens next</h2>
+
+    <p>You can start using Compass now.</p>
+
+    {{ button({
+      text: "Go to Compass",
+      href: "#"
+    }) }}
+
+  </div>
+</div>
+
+{% endblock %}
