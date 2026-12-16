@@ -1,0 +1,67 @@
+{% extends 'layout.html' %}
+
+{% from "header/macro.njk" import header %}
+{% from "footer/macro.njk" import footer %}
+{% from "radios/macro.njk" import radios %}
+{% from "button/macro.njk" import button %}
+
+{% set pageName = "Select your login method" %}
+
+{% block header %}
+  {{ header({
+    service: {
+      text: "CIS2 - Care Identity Authentication"
+    }
+  }) }}
+{% endblock %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <form method="post" action="/login-registration/check-details" novalidate>
+
+      {{ radios({
+        name: "cis2LoginMethod",
+        fieldset: {
+          legend: {
+            text: pageName,
+            isPageHeading: true,
+            size: "l"
+          }
+        },
+        hint: {
+          html: "<p>Your choice will be saved as your preferred login method for this browser.</p><p class=\"nhsuk-u-margin-bottom-0\">You may have to repeat this step if you clear your browser's cookies.</p>"
+        },
+        value: "smartcard",
+        items: [
+          {
+            value: "smartcard",
+            text: "Smartcard"
+          },
+          {
+            value: "windows-hello",
+            text: "Windows Hello for Business"
+          },
+          {
+            value: "security-key",
+            text: "Security Key"
+          }
+        ]
+      }) }}
+
+      {{ button({
+        text: "Continue"
+      }) }}
+
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}
+
+{% block footer %}
+  {{ footer({}) }}
+{% endblock %}

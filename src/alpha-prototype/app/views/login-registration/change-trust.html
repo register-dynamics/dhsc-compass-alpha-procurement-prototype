@@ -1,0 +1,44 @@
+{% extends 'layout.html' %}
+
+{% from "back-link/macro.njk" import backLink %}
+{% from "input/macro.njk" import input %}
+{% from "button/macro.njk" import button %}
+
+{% set pageName = "Which trust do you work for?" %}
+
+{% block beforeContent %}
+  {{ backLink({
+    href: "/login-registration/work-details",
+    text: "Back"
+  }) }}
+{% endblock %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <form method="post" action="/login-registration/work-details" novalidate>
+
+      {{ input({
+        label: {
+          text: pageName + " (optional)",
+          size: "l",
+          isPageHeading: true
+        },
+        id: "trust",
+        name: "trust",
+        value: (data.trust if data.trust is defined else "Leeds Teaching Hospitals NHS Trust"),
+        autocomplete: "organization"
+      }) }}
+
+      {{ button({
+        text: "Continue"
+      }) }}
+
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}

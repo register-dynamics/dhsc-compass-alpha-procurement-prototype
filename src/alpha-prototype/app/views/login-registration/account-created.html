@@ -1,0 +1,35 @@
+{% extends 'layout.html' %}
+
+{% from "panel/macro.njk" import panel %}
+{% from "button/macro.njk" import button %}
+
+{% set pageName = "Account created" %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    {{ panel({
+      titleText: pageName
+    }) }}
+
+    <h2 class="nhsuk-heading-m">What happens next</h2>
+
+    <p>You can start using Compass now.</p>
+
+    <p>You can also check your work details. Other people using Compass see these when they contact you or read experience you have added. You do not need to add them to use Compass.</p>
+
+    <div class="nhsuk-button-group">
+      {{ button({
+        text: "Check your work details",
+        href: "/login-registration/work-details"
+      }) }}
+
+      <a href="#" class="nhsuk-link">Go to Compass</a>
+    </div>
+
+  </div>
+</div>
+
+{% endblock %}
