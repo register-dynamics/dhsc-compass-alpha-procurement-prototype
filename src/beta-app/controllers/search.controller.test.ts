@@ -98,7 +98,7 @@ describe("Search controller", () => {
       .get("/search-results?q=spirometer")
       .set("Cookie", cookies);
 
-    expect(response.text).toContain("of <strong>1</strong> results");
+    expect(response.text).toContain("of <strong>2</strong> results");
     expect(response.text).toContain(
       'href="/device-type/13680/supplier/30512?q=spirometer"',
     );

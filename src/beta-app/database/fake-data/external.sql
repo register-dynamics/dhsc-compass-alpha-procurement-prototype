@@ -381,7 +381,3 @@ INSERT INTO "external"."atamis_to_gmdn" ("atamis_ref","gmdn_code") VALUES ('FAKE
  ('FAKE0023',63088),
  ('FAKE0024',13680),
  ('FAKE0025',35242);
-
-REFRESH MATERIALIZED VIEW "external"."search";
-REFRESH MATERIALIZED VIEW "external"."aggregation_search";
-REFRESH MATERIALIZED VIEW "external"."device_type_search";
