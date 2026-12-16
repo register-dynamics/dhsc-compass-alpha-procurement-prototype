@@ -8,26 +8,25 @@
 -- Manufacturer ID 44622 (Beta Healthchare Solutions)
 -- GMDN term 13680 (Diagnostic spirometer, professional) (Anatomical Speciality -> Pulmonary devices -> Pulmonary function test instruments) - category 7241
 
+-- Device type page: http://localhost:3001/category/7241/device-type/13680
+
+-- Device type & supplier page: http://localhost:3001/category/7241/device-type/13680/supplier/44622
+
 INSERT INTO "external"."device_type" ("device_id","gmdn_code","device_risk_sub_type","device_type_code","device_type_name","manufacturer_id")
 VALUES (8802,13680,'NULL','AID','General Medical Device',44622);
 
+-- AC1: It has two products ("aggregations" in the DB/code) that have exactly that manfucturer / gmdn term combination
+
 INSERT INTO "external"."aggregation" ("aggregation_id","device_id","manufacturer_id","aggregation_name","aggregation_type")
 VALUES
--- AC1: It has two products ("aggregations" in the DB/code) that have exactly that manfucturer / gmdn term combination
  (17,8802,44622,'LungMaster 1000','model'),
- (18,8802,44622,'LungMaster 2000','model'),
--- FIXME: AC2: It has two products ("aggregations") that have that manufacturer, and each has that GMDN term and one other (which is different for the two products)
- (19,8802,44622,'LungMaster 3000','model'),
- (20,8802,44622,'LungMaster 4000','model');
+ (18,8802,44622,'LungMaster 2000','model');
 
 INSERT INTO "external"."products" ("product_id","udi_number","device_id","is_model","brand_trade_name","model","product_code","manufacturer_id","aggregation_id")
 VALUES (97123459,1324657985,8802,0,'LungMaster 1000','LungMaster 1000','1000',44622,17),
-       (97123460,1324657986,8802,0,'LungMaster 2000','LungMaster 2000','2000',44622,18),
-       (97123461,1324657987,8802,0,'LungMaster 3000','LungMaster 4000','3000',44622,19),
-       (97123462,1324657988,8802,0,'LungMaster 3000','LungMaster 4000','4000',44622,20);
+       (97123460,1324657986,8802,0,'LungMaster 2000','LungMaster 2000','2000',44622,18);
 
-
--- AC3: It has two trusts with "contact only" evidence for that manufacturer/term combination
+-- AC2: It has two trusts with "contact only" evidence for that manufacturer/term combination
 
 -- evidence_type 7 (evaluation)
 -- evidence 20004: organisation 3 (Barts) / contact 9
@@ -45,7 +44,7 @@ INSERT INTO "app"."aggregation_evidence" ("aggregation_id","evidence_id","manufa
 VALUES (NULL, 20004, 44622, 13680),
        (NULL, 20005, 44622, 13680);
 
--- AC4: It has two (different to the above two) trusts with ATAMIS contracts for that manufacturer/term combination; one with a contact email address and one without
+-- AC3: It has two (different to the above two) trusts with ATAMIS contracts for that manufacturer/term combination; one with a contact email address and one without
 
 -- Trusts 8 (baranduin) and 9 (frogmorton)
 
@@ -61,7 +60,7 @@ INSERT INTO "external"."contracts_to_mhra_manufacturers" ("contract_ref","manufa
 VALUES ('FAKE0026',44622),
        ('FAKE0027',44622);
 
--- AC5: It has two (different to all of the above four) trusts with both "contact only" evidence cards and ATAMIS contracts; one with a contact email address and one without
+-- AC4: It has two (different to all of the above four) trusts with both "contact only" evidence cards and ATAMIS contracts; one with a contact email address and one without
 
 -- 10 (Great Farthing) and 11 (United Lamplighter)
 
