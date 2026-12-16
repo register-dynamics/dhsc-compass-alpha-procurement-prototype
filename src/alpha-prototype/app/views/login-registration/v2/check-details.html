@@ -1,0 +1,105 @@
+{% extends 'layout.html' %}
+
+{% from "summary-list/macro.njk" import summaryList %}
+{% from "button/macro.njk" import button %}
+
+{% set pageName = "Check your details" %}
+
+{% if data.cis2Role == "york-category-lead" %}
+  {% set role = "Category lead" %}
+  {% set trust = "York and Scarborough Teaching Hospitals NHS Foundation Trust" %}
+{% elif data.cis2Role == "leeds-category-lead" %}
+  {% set role = "Category lead" %}
+  {% set trust = "Leeds Teaching Hospitals NHS Trust" %}
+{% else %}
+  {% set role = "Procurement manager" %}
+  {% set trust = "Leeds Teaching Hospitals NHS Trust" %}
+{% endif %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <h1 class="nhsuk-heading-l">{{ pageName }}</h1>
+
+    {{ summaryList({
+      rows: [
+        {
+          key: { text: "Full name" },
+          value: { text: "Sam Taylor" }
+        },
+        {
+          key: { text: "Email address" },
+          value: { text: data.v2Email or "sam.taylor@nhs.net" },
+          actions: {
+            items: [
+              {
+                href: "/login-registration/v2/change-email",
+                text: "Change",
+                visuallyHiddenText: "email address"
+              }
+            ]
+          }
+        },
+        {
+          key: { text: "Role and trust" },
+          value: { html: role + "<br>" + trust },
+          actions: {
+            items: [
+              {
+                href: "/login-registration/v2/cis2-select-role?v2FromCheck=yes",
+                text: "Change",
+                visuallyHiddenText: "role and trust"
+              }
+            ]
+          }
+        }
+        ,
+        {
+          key: { text: "Department" },
+          value: { text: data.v2Department or "Not provided" },
+          actions: {
+            items: [
+              {
+                href: "/login-registration/v2/department?v2FromCheck=yes",
+                text: "Change",
+                visuallyHiddenText: "department"
+              }
+            ]
+          }
+        },
+        {
+          key: { text: "Phone number" },
+          value: { text: data.v2Phone or "Not provided" },
+          actions: {
+            items: [
+              {
+                href: "/login-registration/v2/phone-number?v2FromCheck=yes",
+                text: "Change",
+                visuallyHiddenText: "phone number"
+              }
+            ]
+          }
+        }
+      ]
+    }) }}
+
+    <h2 class="nhsuk-heading-m">Terms of use</h2>
+
+    <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p>
+
+    <p>Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>
+
+    <p>By creating an account, you agree to these terms.</p>
+
+    <form method="post" action="/login-registration/v2/account-created" novalidate>
+      {{ button({
+        text: "Accept and create account"
+      }) }}
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}

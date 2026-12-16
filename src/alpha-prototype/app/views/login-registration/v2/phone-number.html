@@ -1,0 +1,46 @@
+{% extends 'layout.html' %}
+
+{% from "back-link/macro.njk" import backLink %}
+{% from "input/macro.njk" import input %}
+{% from "button/macro.njk" import button %}
+
+{% set pageName = "What is your phone number? (optional)" %}
+
+{% block beforeContent %}
+  {{ backLink({
+    href: "/login-registration/v2/check-details" if data.v2FromCheck == "yes" else "/login-registration/v2/department",
+    text: "Back"
+  }) }}
+{% endblock %}
+
+{% block content %}
+
+<div class="nhsuk-grid-row">
+  <div class="nhsuk-grid-column-two-thirds">
+
+    <form method="post" action="{{ '/login-registration/v2/check-details' if data.v2FromCheck == 'yes' else '/login-registration/v2/check-details' }}" novalidate>
+
+      {{ input({
+        label: {
+          text: pageName,
+          size: "l",
+          isPageHeading: true
+        },
+        id: "v2Phone",
+        name: "v2Phone",
+        value: data.v2Phone,
+        type: "tel",
+        autocomplete: "tel",
+        classes: "nhsuk-input--width-20"
+      }) }}
+
+      {{ button({
+        text: "Continue"
+      }) }}
+
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}
