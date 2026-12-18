@@ -1,22 +1,11 @@
 import type { NextFunction, Request, Response } from "express";
 import type { HelmetOptions } from "helmet";
 
-import config from "../config.js";
-import { getIngestionOrigin } from "../utils/appInsights.js";
-
-const appInsightsConnectionString = config.appInsights.connectionString;
-
 export const helmetConfig: HelmetOptions = {
   // Content Security Policy (CSP): Restrict the sources from which various types of content can be loaded to enhance security
   contentSecurityPolicy: {
     directives: {
-      connectSrc: [
-        "'self'",
-        // Allow Application Insights ingestion endpoint if a connection string is provided
-        ...(appInsightsConnectionString
-          ? [getIngestionOrigin(appInsightsConnectionString)]
-          : []),
-      ],
+      connectSrc: ["'self'"],
       defaultSrc: ["'self'"],
       fontSrc: ["'self'", "data:", "https://assets.nhs.uk"],
       imgSrc: ["'self'", "data:"],

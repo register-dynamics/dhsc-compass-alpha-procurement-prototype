@@ -14,9 +14,6 @@ const config = {
   app: {
     name: "Exchange medtech knowledge",
   },
-  appInsights: {
-    connectionString: process.env.APPLICATIONINSIGHTS_CONNECTION_STRING,
-  },
   database: {
     database: process.env.DATABASE_NAME,
     host: process.env.DATABASE_HOST,
