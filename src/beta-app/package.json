@@ -5,10 +5,10 @@
   "scripts": {
     "dev:css": "sass --load-path=node_modules --watch assets/sass:public/css --style=expanded",
     "dev:js": "esbuild assets/js/main.ts --bundle --format=esm --minify --sourcemap --target=es2020 --tsconfig=tsconfig.json --outfile=public/javascripts/main.min.js --watch=forever",
-    "dev:ts": "tsx watch --include './views/**/*.html' --include './views/**/*.njk' --env-file-if-exists .env index.ts",
+    "dev:ts": "tsx watch --include './views/**/*.html' --include './views/**/*.njk' --import=./instrumentation.ts --env-file-if-exists .env index.ts",
     "dev:db": "docker compose up --build db -d",
     "dev": "npm run db:migrate && concurrently --names css,js,ts \"npm:dev:css\" \"npm:dev:js\" \"npm:dev:ts\"",
-    "start": "npm run db:migrate && node --env-file-if-exists .env dist/index.js",
+    "start": "npm run db:migrate && node --env-file-if-exists .env --import ./dist/instrumentation.js dist/index.js",
     "build:css": "sass --load-path=node_modules assets/sass:public/css --style=compressed",
     "build:js": "esbuild assets/js/main.ts --bundle --format=esm --minify --sourcemap --target=es2020 --tsconfig=tsconfig.json --outfile=public/javascripts/main.min.js",
     "build": "npm run build:css && npm run build:js && tsc",
@@ -38,6 +38,8 @@
   "author": "https://github.com/register-dynamics",
   "type": "module",
   "dependencies": {
+    "@microsoft/applicationinsights-web": "^3.4.8",
+    "applicationinsights": "^3.17.1",
     "argon2": "^0.45.2",
     "connect-pg-simple": "^10.0.0",
     "express": "^5.3.0",
@@ -79,11 +81,15 @@
     "typescript-eslint": "^8.75.0",
     "vitest": "^5.1.2"
   },
+  "overrides": {
+    "@opentelemetry/api": "^1.10.0"
+  },
   "allowScripts": {
     "@parcel/watcher@2.6.0": true,
     "esbuild@0.28.2": true,
     "fsevents@2.3.3": true,
     "argon2@0.45.2": true,
-    "puppeteer@25.19.0": true
+    "puppeteer@25.19.0": true,
+    "protobufjs": false
   }
 }

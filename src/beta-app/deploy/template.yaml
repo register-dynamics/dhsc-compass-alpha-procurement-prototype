@@ -44,6 +44,8 @@ properties:
             value: #@ data.values.database_password
           - name: PGSSLMODE
             value: require
+          - name: APPLICATIONINSIGHTS_CONNECTION_STRING
+            value: #@ data.values.appi_connection_string
         resources:
           cpu: 0.5
           memory: "1Gi"

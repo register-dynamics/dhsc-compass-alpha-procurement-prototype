@@ -4,6 +4,10 @@
 
 {% block head %}
   <link rel="stylesheet" href="/css/main.css"/>
+  {# Read by the browser Application Insights SDK (assets/js/app-insights.ts) #}
+  {% if appInsightsConnectionString %}
+    <meta name="appinsights-connection-string" content="{{ appInsightsConnectionString }}"/>
+  {% endif %}
 {% endblock %}
 
 {% block pageTitle -%}

@@ -10,7 +10,8 @@
     experience       What the trusts have, after "N trusts have", e.g.
                      "experience with this type of device"
     showDocuments    Whether to list shared documents by type
-    href             Optional "View trusts" link
+    href             Optional "linkText" link
+    linkText         Passed to the card for the href in 13
     headingLevel     Optional, passed to the card
     headingClasses   Optional, passed to the card
     showAddContactButton  Optional, whether to show the "Add me as a contact" button
@@ -49,7 +50,7 @@
         {{ summaryList({ rows: rows }) }}
         {% if params.href %}
             <p>
-                <a href="{{ params.href }}">View trusts</a>
+                <a href="{{ params.href }}">{{ params.linkText }}</a>
             </p>
         {% endif %}
         {% if params.showAddContactButton and params.userDoesNotHaveContactAdded %}
