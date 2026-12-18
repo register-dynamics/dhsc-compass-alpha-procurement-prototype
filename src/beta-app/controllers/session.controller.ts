@@ -8,15 +8,22 @@ export const renderSignIn = (req: Request, res: Response) => {
     return;
   }
 
-  const signInHasFailed =
-    req.session.messages && req.session.messages.length > 0;
+  const messages = req.session.messages ?? [];
+  const failedMethod = messages.length > 0 ? req.session.signInMethod : undefined;
+
+  // Show failure messages once, rather than on every later visit
+  delete req.session.messages;
+  delete req.session.signInMethod;
 
   res.render("sign-in", {
-    signInHasFailed,
+    cis2SignInError: failedMethod === "cis2" ? (messages.at(-1) ?? "") : undefined,
+    signInHasFailed: failedMethod === "local",
   });
 };
 
 export const postSignIn = (req: Request, res: Response, next: NextFunction) => {
+  req.session.signInMethod = "local";
+
   const authenticate = passport.authenticate("local", {
     failureMessage: true,
     failureRedirect: "/sign-in",
@@ -36,4 +43,16 @@ export const signOut = (req: Request, res: Response) => {
 
     res.redirect("/");
   });
+};
+
+export const oidcSignIn = (req: Request, res: Response, next: NextFunction) => {
+  req.session.signInMethod = "cis2";
+
+  const authenticate = passport.authenticate("oidc", {
+    failureMessage: true,
+    failureRedirect: "/sign-in",
+    successRedirect: "/dashboard",
+  }) as RequestHandler;
+
+  authenticate(req, res, next);
 };

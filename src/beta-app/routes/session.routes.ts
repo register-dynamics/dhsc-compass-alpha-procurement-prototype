@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import {
+  oidcSignIn,
   postSignIn,
   renderSignIn,
   signOut,
@@ -27,6 +28,19 @@ const routeDefinitions: RouteDefinition[] = [
     handler: signOut,
     method: "get",
     path: "/sign-out",
+  },
+  {
+    auth: false,
+    handler: oidcSignIn,
+    method: "get",
+    path: "/sign-in-nhs",
+  },
+  {
+    // CIS2 redirects here with the authorisation code; must match CIS2_REDIRECT_URI
+    auth: false,
+    handler: oidcSignIn,
+    method: "get",
+    path: "/callback",
   },
 ];
 

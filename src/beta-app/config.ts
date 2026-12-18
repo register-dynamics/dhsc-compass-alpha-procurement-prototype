@@ -22,6 +22,18 @@ const config = {
     user: process.env.DATABASE_USER,
   },
   env: process.env.NODE_ENV ?? "development",
+  oidc: {
+    acrValues: process.env.CIS2_ACR_VALUES ?? "AAL2_OR_AAL3_ANY",
+    authorizationUrl: process.env.CIS2_AUTHORIZATION_URL ?? "",
+    clientId: process.env.CIS2_CLIENT_ID ?? "",
+    clientSecret: process.env.CIS2_CLIENT_SECRET ?? "",
+    issuer: process.env.CIS2_ISSUER ?? "",
+    redirectUri: process.env.CIS2_REDIRECT_URI ?? "",
+    // "openid" is always added by passport-openidconnect, so it isn't listed here
+    scope: ["profile", "email", "nhsperson", "associatedorgs", "nationalrbacaccess"],
+    tokenUrl: process.env.CIS2_TOKEN_URL ?? "",
+    userInfoUrl: process.env.CIS2_USER_INFO_URL ?? "",
+  },
   search: {
     pageSize: 25,
   },

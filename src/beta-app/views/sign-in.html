@@ -12,6 +12,19 @@
 
     <h1>Sign in to use this service</h1>
 
+    {% if cis2SignInError is defined %}
+        {% from "error-summary/macro.njk" import errorSummary %}
+
+        {{ errorSummary({
+        heading: "There is a problem signing in with your Care Identity",
+        errorList: [
+            {
+            text: cis2SignInError or "Sign in with your Care Identity did not complete. Try again."
+            }
+        ]
+        }) }}
+    {% endif %}
+
     <form action="sign-in" method="post">
 
     {% if signInHasFailed %}
@@ -72,9 +85,6 @@
 
     </form>
 
-    {# TODO: CIS2 implementation #}
-    {# <form action="sign-in-nhs" method="get">
-
     <p class="nhsuk-body">or</p>
 
     {% set nhsButtonHtml %}
@@ -90,10 +100,9 @@
     {{ button({
     variant: "login",
     html: nhsButtonHtml,
+    href: "sign-in-nhs",
     classes: "nhslogin-button-logo"
     }) }}
-
-    </form> #}
 
     </div>
 </div>

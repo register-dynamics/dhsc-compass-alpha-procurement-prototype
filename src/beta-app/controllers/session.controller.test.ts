@@ -32,6 +32,45 @@ describe("Session controller", () => {
     expect(response.headers.location).toBe("/sign-in");
   });
 
+  it("GET /sign-in after a failed CIS2 sign-in shows the CIS2 failure message", async () => {
+    const agent = request.agent(app);
+
+    const callback = await agent
+      .get("/callback")
+      .query({ error: "access_denied", error_description: "User cancelled sign in" });
+
+    expect(callback.status).toBe(302);
+    expect(callback.headers.location).toBe("/sign-in");
+
+    const response = await agent.get("/sign-in");
+
+    expect(response.text).toContain("There is a problem signing in with your Care Identity");
+    expect(response.text).toContain("User cancelled sign in");
+    expect(response.text).not.toContain("Check your details and try again");
+  });
+
+  it("GET /sign-in after a failed local sign-in shows the existing message, not the CIS2 one", async () => {
+    const agent = request.agent(app);
+
+    await agent.post("/sign-in").send({ password: "invalid", username: "invalid" });
+
+    const response = await agent.get("/sign-in");
+
+    expect(response.text).toContain("Check your details and try again");
+    expect(response.text).not.toContain("signing in with your Care Identity");
+  });
+
+  it("GET /sign-in shows a failure message only once", async () => {
+    const agent = request.agent(app);
+
+    await agent.post("/sign-in").send({ password: "invalid", username: "invalid" });
+    await agent.get("/sign-in");
+
+    const response = await agent.get("/sign-in");
+
+    expect(response.text).not.toContain("There is a problem");
+  });
+
   it("GET /sign-out should redirect to root", async () => {
     const cookies = await loginAndGetCookie();
 
