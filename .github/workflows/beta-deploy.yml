@@ -127,6 +127,7 @@ jobs:
             --data-value database_user="${APP_NAME}" \
             --data-value database_name="${APP_NAME}" \
             --data-value database_password="${DATABASE_PASSWORD}" \
+            --data-value appi_connection_string="${{ vars.AZURE_APPI_CONNECTION_STRING }}" \
             > "deploy/rendered.yaml"
           echo "YAML=deploy/rendered.yaml" >> "$GITHUB_ENV"
       - name: Validate YAML
